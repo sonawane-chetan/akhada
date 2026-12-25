@@ -1,0 +1,22 @@
+{
+  "name": "akhada",
+  "version": "0.1.0",
+  "description": "Akhada — Multilingual Indian voice gym spotter, workout & desi nutrition logger, and habit readiness coach powered by 5 Sarvam AI products.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "keywords": [
+    "sarvam",
+    "hackathon",
+    "fitness",
+    "gym",
+    "indian-languages",
+    "voice-coach"
+  ],
+  "license": "MIT"
+}

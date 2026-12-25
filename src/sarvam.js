@@ -1,0 +1,382 @@
+import { getLanguageByCode } from './languages.js';
+
+const SARVAM_BASE_URL = 'https://api.sarvam.ai';
+
+function getApiKey() {
+  const key = (process.env.SARVAM_API_KEY || '').trim();
+  if (!key || key === 'your_indus_sarvam_api_key_here') {
+    return '';
+  }
+  return key;
+}
+
+export function isLiveMode() {
+  return Boolean(getApiKey());
+}
+
+export const SARVAM_PRODUCTS = [
+  { id: 'sarvam-105b', name: 'Sarvam 105B', endpoint: '/v1/chat/completions' },
+  { id: 'sarvam-prism', name: 'Sarvam Prism', endpoint: '/v2/systemone' },
+  { id: 'saaras', name: 'Saaras', endpoint: '/speech-to-text' },
+  { id: 'bulbul', name: 'Bulbul', endpoint: '/text-to-speech' },
+  { id: 'mayura', name: 'Mayura / Sarvam Translate', endpoint: '/translate' }
+];
+
+const DEMO_COACH_REPLIES = {
+  'hi-IN':
+    'Shabaash! Aapke log se lagta hai aapne solid volume lagaya hai. Desi protein estimation: lagbhag 34g–42g protein (dal/paneer/eggs ko dhyan mein rakhte hue). Agla step: left shoulder ya tight muscle ko 5 minute warm-up/band pull-apart dein, agle set mein weight ko maintain rakhein aur 90 second rest lein.',
+  'ta-IN':
+    'Nalla effort! Innikku workout volume solid-aa irukku. Desi meal estimate: roughly 32g–40g protein. Soreness irukura nala form-la focus pannunga, next set-la weight maintain pannunga, 90 second rest eduthu water kudikavum.',
+  'te-IN':
+    'Chala bagundi! Mee workout log solid ga undi. Estimated desi meal protein: ~30g–38g. Recovery kosam light mobility stretches cheyandi, hydration maintain cheyandi, mariyu next session-lo gradual progression follow avvandi.',
+  'kn-IN':
+    'Sakkath prayatna! Nimma workout log chennagi ide. Meal protein andaaju: ~30g–40g. Energy kammi iddare weight maintain madi, form mele gamanakodi, 90 sec rest mattu neerina sevaneyannu mareyabedi.',
+  'ml-IN':
+    'Nalla effort! Ningalude workout log solid aanu. Estimated desi meal protein: ~32g–42g. Fatigue undenkil intensity kurchu kondu progressive recovery nokkoo, 90 second rest edukkuka.',
+  'mr-IN':
+    'Chaan mehnat! Tumcha workout log changla aahe. Desi diet protein estimate: ~30g–38g. Back/muscle tight asel tar halka stretching kara, weight maintain kara ani 90 second rest ghya.',
+  'bn-IN':
+    'Khub bhalo! Aapnar workout log darun hoyeche. Desi khabar protein estimate: ~30g–40g. Ghum kom hoye thakle bhari weight push korben na, form thik rakhun ar 90 sec rest nin.',
+  'gu-IN':
+    'Saras mehnat! Tamaro workout log saras chhe. Desi diet protein estimate: ~28g–36g. Protein vadharva paneer, dal, dahi ke sprouts add karo ane 90 second rest lo.',
+  'pa-IN':
+    'Shabaash! Tuhada workout log zabardast hai. Desi diet protein estimate: ~35g–45g. Energy changi hai, form clean rakh ke 1 extra clean rep try karo te paani zaroor piyo.',
+  'od-IN':
+    'Bahut bhala! Apanka workout log solid achhi. Desi khadya protein estimate: ~28g–36g. Recovery pain light stretching karantu, hydration rakhibe o 90 sec rest niyantu.',
+  'en-IN':
+    'Solid session! Based on your log, estimated meal protein is around 34g–42g (typical Indian home-meal portions). Keep your form crisp, warm up any tight joints for 5 minutes before ramping weight, take a 90s rest timer, and add a quick high-protein evening snack like roasted chana, curd, or eggs.'
+};
+
+function buildDemoReadiness(state = '') {
+  const lower = state.toLowerCase();
+  const painSignals = ['pain', 'hurt', 'sore', 'tight', 'dukh', 'injury', 'strain', 'fatigue', 'tired', 'no sleep', 'kammi', 'kom'].some((w) => lower.includes(w));
+  const strongSignals = ['energy', 'strong', 'good', 'great', 'poori', 'ready', 'fresh', 'solid', 'pr', 'heavy'].some((w) => lower.includes(w));
+
+  let probabilities;
+  let injuryRiskProbability;
+
+  if (painSignals) {
+    probabilities = {
+      push_heavier: 0.08,
+      maintain: 0.24,
+      deload: 0.49,
+      rest_day: 0.19
+    };
+    injuryRiskProbability = 0.64;
+  } else if (strongSignals) {
+    probabilities = {
+      push_heavier: 0.56,
+      maintain: 0.29,
+      deload: 0.10,
+      rest_day: 0.05
+    };
+    injuryRiskProbability = 0.14;
+  } else {
+    probabilities = {
+      push_heavier: 0.22,
+      maintain: 0.51,
+      deload: 0.19,
+      rest_day: 0.08
+    };
+    injuryRiskProbability = 0.26;
+  }
+
+  const recommendation = Object.entries(probabilities).sort((a, b) => b[1] - a[1])[0][0];
+
+  return {
+    mode: 'demo',
+    product: 'Sarvam Prism',
+    model: 'sarvam-prism',
+    recommendation,
+    probabilities,
+    injuryRisk: {
+      yes: injuryRiskProbability,
+      no: Number((1 - injuryRiskProbability).toFixed(2)),
+      flagged: injuryRiskProbability >= 0.45
+    },
+    note: 'Demo mode active — add SARVAM_API_KEY in .env for live Sarvam Prism decisions.'
+  };
+}
+
+function normalizePrismResponse(data, fallbackState) {
+  const recQuestion = data?.answers?.recommendation || data?.decisions?.recommendation || data?.recommendation;
+  const riskQuestion = data?.answers?.injury_risk || data?.decisions?.injury_risk || data?.injury_risk;
+
+  const rawProbs = recQuestion?.probabilities || recQuestion?.scores || null;
+  if (!rawProbs || typeof rawProbs !== 'object') {
+    return { ...buildDemoReadiness(fallbackState), mode: 'live-normalized', raw: data };
+  }
+
+  const probabilities = {
+    push_heavier: Number(rawProbs.push_heavier ?? 0),
+    maintain: Number(rawProbs.maintain ?? 0),
+    deload: Number(rawProbs.deload ?? 0),
+    rest_day: Number(rawProbs.rest_day ?? 0)
+  };
+  const recommendation = recQuestion?.choice || Object.entries(probabilities).sort((a, b) => b[1] - a[1])[0][0];
+
+  const yesProb = Number(
+    riskQuestion?.probabilities?.yes ??
+    riskQuestion?.probabilities?.true ??
+    riskQuestion?.probability ??
+    0.25
+  );
+
+  return {
+    mode: 'live',
+    product: 'Sarvam Prism',
+    model: 'sarvam-prism',
+    recommendation,
+    probabilities,
+    injuryRisk: {
+      yes: yesProb,
+      no: Number(Math.max(0, 1 - yesProb).toFixed(2)),
+      flagged: yesProb >= 0.45
+    }
+  };
+}
+
+export async function coachWithSarvam105B({ message, languageCode = 'hi-IN', history = [] }) {
+  const lang = getLanguageByCode(languageCode);
+  const apiKey = getApiKey();
+
+  if (!apiKey) {
+    return {
+      mode: 'demo',
+      product: 'Sarvam 105B',
+      model: 'sarvam-105b',
+      languageCode: lang.code,
+      languageName: lang.name,
+      reply: DEMO_COACH_REPLIES[lang.code] || DEMO_COACH_REPLIES['en-IN'],
+      note: 'Demo mode active — add SARVAM_API_KEY in .env for live Sarvam 105B coaching.'
+    };
+  }
+
+  const systemPrompt = [
+    `You are Akhada, a grounded, motivating Indian gym spotter and desi nutrition coach.`,
+    `Always respond in ${lang.name} (${lang.code}) using natural, encouraging, easy-to-read phrasing.`,
+    `Keep replies concise (3-5 sentences or short bullets):`,
+    `1. Acknowledge the logged sets/reps or workout.`,
+    `2. Estimate protein & calories if any Indian food is mentioned (roti, dal, poha, idli, paneer, eggs, ragi, rajma, etc.).`,
+    `3. Give 1 actionable safety/form cue or progressive overload step and a rest timer suggestion.`,
+    `If pain or injury is mentioned, advise stopping painful movements and consulting a qualified physio or doctor.`
+  ].join(' ');
+
+  const sanitizedHistory = Array.isArray(history)
+    ? history
+        .filter((item) => item && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string')
+        .slice(-6)
+    : [];
+
+  const response = await fetch(`${SARVAM_BASE_URL}/v1/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'api-subscription-key': apiKey,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      model: 'sarvam-105b',
+      messages: [
+        { role: 'system', content: systemPrompt },
+        ...sanitizedHistory,
+        { role: 'user', content: message }
+      ]
+    })
+  });
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => '');
+    throw new Error(`Sarvam 105B API error (${response.status}): ${errText.slice(0, 240)}`);
+  }
+
+  const data = await response.json();
+  const reply = data?.choices?.[0]?.message?.content?.trim() || 'Could not generate a coaching note right now.';
+
+  return {
+    mode: 'live',
+    product: 'Sarvam 105B',
+    model: 'sarvam-105b',
+    languageCode: lang.code,
+    languageName: lang.name,
+    reply
+  };
+}
+
+export async function evaluateReadinessWithPrism({ state }) {
+  const apiKey = getApiKey();
+  if (!apiKey) {
+    return buildDemoReadiness(state);
+  }
+
+  const response = await fetch(`${SARVAM_BASE_URL}/v2/systemone`, {
+    method: 'POST',
+    headers: {
+      'api-subscription-key': apiKey,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      model: 'sarvam-prism',
+      state,
+      questions: {
+        recommendation: {
+          type: 'choice',
+          options: ['push_heavier', 'maintain', 'deload', 'rest_day'],
+          instructions: 'Based on the workout, fatigue, sleep, soreness, and diet state, what should the lifter do next?'
+        },
+        injury_risk: {
+          type: 'noul',
+          instructions: 'Is there an elevated pain, soreness, or injury risk that calls for extra caution?'
+        }
+      }
+    })
+  });
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => '');
+    throw new Error(`Sarvam Prism API error (${response.status}): ${errText.slice(0, 240)}`);
+  }
+
+  const data = await response.json();
+  return normalizePrismResponse(data, state);
+}
+
+export async function transcribeWithSaaras({ audioBuffer, mimeType = 'audio/webm', filename = 'workout-log.webm', languageCode = 'hi-IN' }) {
+  const lang = getLanguageByCode(languageCode);
+  const apiKey = getApiKey();
+
+  if (!apiKey) {
+    return {
+      mode: 'demo',
+      product: 'Saaras',
+      model: 'saaras:v4',
+      languageCode: lang.code,
+      transcript: lang.samplePrompt,
+      note: 'Demo mode active — returning sample transcript. Add SARVAM_API_KEY for live Saaras STT.'
+    };
+  }
+
+  const formData = new FormData();
+  const blob = new Blob([audioBuffer], { type: mimeType });
+  formData.append('file', blob, filename);
+  formData.append('model', 'saaras:v4');
+  formData.append('language_code', lang.code);
+  formData.append('mode', 'transcribe');
+
+  const response = await fetch(`${SARVAM_BASE_URL}/speech-to-text`, {
+    method: 'POST',
+    headers: {
+      'api-subscription-key': apiKey
+    },
+    body: formData
+  });
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => '');
+    throw new Error(`Saaras STT API error (${response.status}): ${errText.slice(0, 240)}`);
+  }
+
+  const data = await response.json();
+  return {
+    mode: 'live',
+    product: 'Saaras',
+    model: 'saaras:v4',
+    languageCode: data?.language_code || lang.code,
+    transcript: data?.transcript || ''
+  };
+}
+
+export async function speakWithBulbul({ text, languageCode = 'hi-IN', speaker }) {
+  const lang = getLanguageByCode(languageCode);
+  const apiKey = getApiKey();
+
+  if (!apiKey) {
+    return {
+      mode: 'demo',
+      product: 'Bulbul',
+      model: 'bulbul:v3',
+      languageCode: lang.code,
+      audioBase64: null,
+      useBrowserFallback: true,
+      note: 'Demo mode active — using browser speech synthesis preview. Add SARVAM_API_KEY for live Bulbul TTS.'
+    };
+  }
+
+  const response = await fetch(`${SARVAM_BASE_URL}/text-to-speech`, {
+    method: 'POST',
+    headers: {
+      'api-subscription-key': apiKey,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      text: text.slice(0, 2000),
+      language_code: lang.code,
+      model: 'bulbul:v3',
+      speaker: speaker || lang.speaker || 'anushka',
+      speech_sample_rate: 22050,
+      pace: 1.0
+    })
+  });
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => '');
+    throw new Error(`Bulbul TTS API error (${response.status}): ${errText.slice(0, 240)}`);
+  }
+
+  const data = await response.json();
+  const audioBase64 = Array.isArray(data?.audios) ? data.audios[0] : null;
+  return {
+    mode: 'live',
+    product: 'Bulbul',
+    model: 'bulbul:v3',
+    languageCode: lang.code,
+    audioBase64,
+    mimeType: 'audio/wav',
+    useBrowserFallback: !audioBase64
+  };
+}
+
+export async function translateWithMayura({ input, sourceLanguageCode = 'auto', targetLanguageCode = 'en-IN' }) {
+  const targetLang = getLanguageByCode(targetLanguageCode);
+  const apiKey = getApiKey();
+
+  if (!apiKey) {
+    return {
+      mode: 'demo',
+      product: 'Mayura / Sarvam Translate',
+      model: 'mayura:v1',
+      sourceLanguageCode,
+      targetLanguageCode: targetLang.code,
+      translatedText: `[${targetLang.name} preview] ${input}`,
+      note: 'Demo mode active — add SARVAM_API_KEY in .env for live Mayura translation.'
+    };
+  }
+
+  const response = await fetch(`${SARVAM_BASE_URL}/translate`, {
+    method: 'POST',
+    headers: {
+      'api-subscription-key': apiKey,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      input: input.slice(0, 1000),
+      source_language_code: sourceLanguageCode,
+      target_language_code: targetLang.code,
+      mode: 'formal'
+    })
+  });
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => '');
+    throw new Error(`Mayura Translate API error (${response.status}): ${errText.slice(0, 240)}`);
+  }
+
+  const data = await response.json();
+  return {
+    mode: 'live',
+    product: 'Mayura / Sarvam Translate',
+    model: 'mayura:v1',
+    sourceLanguageCode: data?.source_language_code || sourceLanguageCode,
+    targetLanguageCode: targetLang.code,
+    translatedText: data?.translated_text || ''
+  };
+}

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Akhada — Indian Voice Gym Spotter &amp; Desi Nutrition Logger</title>
+  <meta name="description" content="Log workouts and desi meals by voice in 10 Indian languages, get calibrated readiness decisions, rest timers, and spoken coaching." />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-group">
+      <div class="brand-mark" aria-hidden="true">अ</div>
+      <div>
+        <h1 class="brand-title">Akhada</h1>
+        <p class="brand-sub">Multilingual Gym Spotter &amp; Desi Diet Logger</p>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <span class="badge badge-track">Resolution 02 · Hit the Gym</span>
+      <span id="modeBadge" class="badge badge-demo" role="status">Checking status…</span>
+      <label class="lang-control" for="languageSelect">
+        <span class="sr-only">Choose coaching language</span>
+        <select id="languageSelect" aria-label="Coaching language">
+          <option value="hi-IN">हिन्दी (Hindi)</option>
+        </select>
+      </label>
+    </div>
+  </header>
+
+  <main class="dashboard">
+    <!-- Left Column: Voice & Text Logger + Coach Output -->
+    <section class="panel logger-panel" aria-labelledby="loggerHeading">
+      <div class="panel-header">
+        <div>
+          <h2 id="loggerHeading">Log Set or Desi Meal</h2>
+          <p class="muted">Speak hands-free between sets or type in Hinglish / regional language.</p>
+        </div>
+        <span class="chip">Saaras STT · Sarvam 105B</span>
+      </div>
+
+      <form id="logForm" class="log-form">
+        <label class="sr-only" for="logInput">Workout or meal details</label>
+        <textarea
+          id="logInput"
+          rows="4"
+          placeholder="Example: Aaj 3 set 12kg dumbbell curl kiye aur lunch mein 2 roti, dal, paneer bhurji khaya. Left shoulder thoda tight hai."
+          required
+        ></textarea>
+
+        <div class="sample-prompts" role="group" aria-label="Quick sample logs">
+          <button type="button" class="pill-btn" data-sample="workout">💪 Push Day + Shoulder Tight</button>
+          <button type="button" class="pill-btn" data-sample="diet">🍛 Desi Veg Protein Meal</button>
+          <button type="button" class="pill-btn" data-sample="fresh">🔥 High Energy Leg Day</button>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" id="micBtn" class="btn btn-secondary" aria-pressed="false">
+            <span id="micDot" class="mic-dot" aria-hidden="true"></span>
+            <span id="micLabel">Speak Log (Saaras)</span>
+          </button>
+          <button type="submit" id="submitBtn" class="btn btn-primary">Get Coaching &amp; Readiness</button>
+        </div>
+        <p id="statusText" class="status-line" role="status" aria-live="polite"></p>
+      </form>
+
+      <article id="coachCard" class="coach-card hidden" aria-labelledby="coachHeading">
+        <div class="coach-card-header">
+          <h3 id="coachHeading">Coach Cue</h3>
+          <span id="coachMeta" class="chip">Sarvam 105B</span>
+        </div>
+        <p id="coachReply" class="coach-reply"></p>
+
+        <div class="coach-actions">
+          <button type="button" id="listenBtn" class="btn btn-secondary btn-sm">🔊 Listen (Bulbul)</button>
+          <div class="translate-group">
+            <label class="sr-only" for="translateSelect">Translate reply to language</label>
+            <select id="translateSelect" aria-label="Target language for translation"></select>
+            <button type="button" id="translateBtn" class="btn btn-secondary btn-sm">Translate (Mayura)</button>
+          </div>
+        </div>
+
+        <audio id="ttsAudio" controls class="tts-audio hidden"></audio>
+
+        <div id="translationBox" class="translation-box hidden">
+          <div class="translation-header">
+            <strong id="translationLabel">Translation</strong>
+            <span class="chip">Mayura</span>
+          </div>
+          <p id="translationText"></p>
+        </div>
+      </article>
+    </section>
+
+    <!-- Right Column: Prism Readiness + Rest Timer + Habit Streak -->
+    <div class="side-stack">
+      <section class="panel" aria-labelledby="readinessHeading">
+        <div class="panel-header">
+          <div>
+            <h2 id="readinessHeading">Readiness Meter</h2>
+            <p class="muted">Calibrated decision probabilities</p>
+          </div>
+          <span class="chip">Sarvam Prism</span>
+        </div>
+
+        <div id="readinessRecommendation" class="readiness-callout">
+          Log a workout or recovery check-in to score today's session.
+        </div>
+
+        <div id="probabilityBars" class="prob-list" aria-label="Readiness option probabilities">
+          <div class="prob-row" data-key="push_heavier">
+            <div class="prob-meta"><span>Push Heavier</span><span class="prob-val">—</span></div>
+            <div class="prob-track"><div class="prob-fill fill-push" style="width:0%"></div></div>
+          </div>
+          <div class="prob-row" data-key="maintain">
+            <div class="prob-meta"><span>Maintain Load</span><span class="prob-val">—</span></div>
+            <div class="prob-track"><div class="prob-fill fill-maintain" style="width:0%"></div></div>
+          </div>
+          <div class="prob-row" data-key="deload">
+            <div class="prob-meta"><span>Deload / Lighter</span><span class="prob-val">—</span></div>
+            <div class="prob-track"><div class="prob-fill fill-deload" style="width:0%"></div></div>
+          </div>
+          <div class="prob-row" data-key="rest_day">
+            <div class="prob-meta"><span>Rest Day</span><span class="prob-val">—</span></div>
+            <div class="prob-track"><div class="prob-fill fill-rest" style="width:0%"></div></div>
+          </div>
+        </div>
+
+        <div id="injuryAlert" class="injury-alert hidden" role="alert"></div>
+      </section>
+
+      <section class="panel timer-panel" aria-labelledby="timerHeading">
+        <div class="panel-header">
+          <h2 id="timerHeading">Rest Timer</h2>
+          <span class="chip">Between Sets</span>
+        </div>
+        <div class="timer-display" id="timerDisplay" aria-live="off">01:30</div>
+        <div class="timer-presets">
+          <button type="button" class="pill-btn timer-preset" data-seconds="60">60s</button>
+          <button type="button" class="pill-btn timer-preset active" data-seconds="90">90s</button>
+          <button type="button" class="pill-btn timer-preset" data-seconds="120">120s</button>
+        </div>
+        <div class="form-actions">
+          <button type="button" id="timerToggleBtn" class="btn btn-primary btn-sm">Start</button>
+          <button type="button" id="timerResetBtn" class="btn btn-secondary btn-sm">Reset</button>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="streakHeading">
+        <div class="panel-header">
+          <div>
+            <h2 id="streakHeading">Habit Streak</h2>
+            <p class="muted">Saved locally on this device</p>
+          </div>
+          <span id="streakCount" class="badge badge-streak">0 logs</span>
+        </div>
+        <ul id="sessionLogList" class="session-list">
+          <li class="muted empty-item">No logs yet today. Hit your first set!</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <p>
+      <strong>Akhada</strong> · Built for the Sarvam Year-End Hackathon (Track: Hit the Gym) ·
+      5 Sarvam APIs: Saaras · Sarvam 105B · Sarvam Prism · Bulbul · Mayura ·
+      10 Indian Languages
+    </p>
+  </footer>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
