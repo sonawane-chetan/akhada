@@ -235,7 +235,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 const PORT = Number(process.env.PORT) || 3000;
-server.listen(PORT, () => {
+server.listen(PORT, '0.0.0.0', () => {
   const modeLabel = isLiveMode() ? 'LIVE (Sarvam API Key detected)' : 'DEMO (Set SARVAM_API_KEY in .env for live API calls)';
   console.log(`Akhada running at http://localhost:${PORT} — Mode: ${modeLabel}`);
 });
