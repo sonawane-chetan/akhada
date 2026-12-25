@@ -220,12 +220,21 @@ export async function evaluateReadinessWithPrism({ state }) {
       questions: {
         recommendation: {
           type: 'choice',
-          options: ['push_heavier', 'maintain', 'deload', 'rest_day'],
-          instructions: 'Based on the workout, fatigue, sleep, soreness, and diet state, what should the lifter do next?'
+          instructions: 'Based on the workout, fatigue, sleep, soreness, and diet state, what should the lifter do next?',
+          criteria: {
+            push_heavier: 'High energy, good sleep, no pain or soreness — ready to increase weight or reps',
+            maintain: 'Normal session energy and mild fatigue — keep current weight and focus on clean form',
+            deload: 'Noticeable soreness, tightness, low sleep, or fatigue — reduce weight and focus on mobility',
+            rest_day: 'Sharp pain, acute injury, severe exhaustion, or illness — skip lifting and recover'
+          }
         },
         injury_risk: {
-          type: 'noul',
-          instructions: 'Is there an elevated pain, soreness, or injury risk that calls for extra caution?'
+          type: 'choice',
+          instructions: 'Is there an elevated pain, soreness, or injury risk that calls for extra caution?',
+          criteria: {
+            yes: 'Pain, joint tightness, soreness, poor recovery, or injury risk is present',
+            no: 'No pain or injury risk signals; safe normal training state'
+          }
         }
       }
     })
@@ -311,7 +320,7 @@ export async function speakWithBulbul({ text, languageCode = 'hi-IN', speaker })
       text: text.slice(0, 2000),
       language_code: lang.code,
       model: 'bulbul:v3',
-      speaker: speaker || lang.speaker || 'anushka',
+      speaker: speaker || lang.speaker || 'priya',
       speech_sample_rate: 22050,
       pace: 1.0
     })
