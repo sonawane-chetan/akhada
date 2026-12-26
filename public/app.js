@@ -1,4 +1,19 @@
-const STORAGE_KEY = 'akhada_session_logs_v1';
+import {
+  EXERCISES,
+  drawSkeleton,
+  evaluateLandmarks,
+  buildSimulatedFrame,
+  loadMediaPipePose
+} from './pose.js';
+
+const KEYS = {
+  logs: 'akhada_logs_v2',
+  profile: 'akhada_profile_v2',
+  auth: 'akhada_auth_v2',
+  plan: 'akhada_plan_v2',
+  playlists: 'akhada_playlists_v2',
+  setsCount: 'akhada_camera_sets_v2'
+};
 
 const SAMPLE_PROMPTS = {
   workout: 'Aaj 3 set 12kg dumbbell curl aur 3 set incline press kiye. Left shoulder thoda tight lag raha hai.',
@@ -18,123 +33,385 @@ const state = {
   currentLanguage: 'hi-IN',
   lastReply: '',
   history: [],
+  buddyHistory: [],
   logs: [],
-  mediaRecorder: null,
-  audioChunks: [],
-  recording: false,
+  profile: null,
+  plan: null,
+  authTab: 'signin',
+  formMode: 'gym',
+  selectedExercise: 'Squats',
+  cameraSets: 0,
+  // Pose tracking
+  poseRunning: false,
+  simRunning: false,
+  poseStream: null,
+  poseLandmarker: null,
+  rafId: null,
+  setStartTime: 0,
+  setTimerInterval: null,
+  repCount: 0,
+  repStage: 'up',
+  mistakes: new Set(),
+  lastSnapshot: {},
+  lastFormAnalysis: '',
+  // Timer
   timerPreset: 90,
   timerRemaining: 90,
-  timerInterval: null
+  timerInterval: null,
+  // Audio beat
+  beatInterval: null,
+  audioCtx: null,
+  currentBpm: 142
 };
 
-const el = {
-  modeBadge: document.getElementById('modeBadge'),
-  languageSelect: document.getElementById('languageSelect'),
-  translateSelect: document.getElementById('translateSelect'),
-  logForm: document.getElementById('logForm'),
-  logInput: document.getElementById('logInput'),
-  micBtn: document.getElementById('micBtn'),
-  micLabel: document.getElementById('micLabel'),
-  submitBtn: document.getElementById('submitBtn'),
-  statusText: document.getElementById('statusText'),
-  coachCard: document.getElementById('coachCard'),
-  coachMeta: document.getElementById('coachMeta'),
-  coachReply: document.getElementById('coachReply'),
-  listenBtn: document.getElementById('listenBtn'),
-  translateBtn: document.getElementById('translateBtn'),
-  ttsAudio: document.getElementById('ttsAudio'),
-  translationBox: document.getElementById('translationBox'),
-  translationLabel: document.getElementById('translationLabel'),
-  translationText: document.getElementById('translationText'),
-  readinessRecommendation: document.getElementById('readinessRecommendation'),
-  probabilityBars: document.getElementById('probabilityBars'),
-  injuryAlert: document.getElementById('injuryAlert'),
-  timerDisplay: document.getElementById('timerDisplay'),
-  timerToggleBtn: document.getElementById('timerToggleBtn'),
-  timerResetBtn: document.getElementById('timerResetBtn'),
-  streakCount: document.getElementById('streakCount'),
-  sessionLogList: document.getElementById('sessionLogList')
-};
+const el = (id) => document.getElementById(id);
 
-function setStatus(message) {
-  el.statusText.textContent = message;
+function readJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
 }
 
-function loadLogs() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    state.logs = raw ? JSON.parse(raw) : [];
-  } catch {
-    state.logs = [];
+function writeJSON(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* ignore */ }
+}
+
+function calcAge(dob) {
+  if (!dob) return null;
+  const birth = new Date(dob);
+  if (Number.isNaN(birth.getTime())) return null;
+  const today = new Date();
+  let age = today.getFullYear() - birth.getFullYear();
+  const m = today.getMonth() - birth.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age -= 1;
+  return age > 0 ? age : null;
+}
+
+function calcBmi(weightKg, heightCm) {
+  const w = Number(weightKg);
+  const h = Number(heightCm) / 100;
+  if (!w || !h) return null;
+  return (w / (h * h)).toFixed(1);
+}
+
+// ========== NAVIGATION ==========
+function switchView(viewName) {
+  document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
+  const target = el(`view-${viewName}`);
+  const btn = document.querySelector(`.nav-btn[data-view="${viewName}"]`);
+  if (target) target.classList.add('active');
+  if (btn) btn.classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+document.querySelectorAll('.nav-btn').forEach((btn) => {
+  btn.addEventListener('click', () => switchView(btn.dataset.view));
+});
+document.querySelectorAll('[data-goto]').forEach((btn) => {
+  btn.addEventListener('click', () => switchView(btn.dataset.goto));
+});
+
+// ========== AUTH & PROFILE ==========
+function updateProfileUI() {
+  const p = state.profile;
+  const authBtn = el('authNavBtn');
+
+  if (p?.name) {
+    const first = p.name.split(' ')[0];
+    authBtn.textContent = first;
+    el('heroGreeting').textContent = `Let's train, ${first}!`;
+    const age = calcAge(p.dob) || '—';
+    const bmi = calcBmi(p.weightKg, p.heightCm) || '—';
+    const w = Number(p.weightKg) || 70;
+    const cals = p.goal === 'fat_loss' ? Math.max(1500, Math.round(w * 24)) : Math.round(w * 32);
+    const prot = Math.round(w * 1.6);
+
+    el('miniAge').textContent = age;
+    el('miniBmi').textContent = bmi;
+    el('miniGoal').textContent = (p.goal || 'muscle').replace('_', ' ').split(' ')[0];
+    el('kpiCalories').textContent = cals;
+    el('kpiProtein').textContent = `${prot}g`;
+    el('planProfileSummary').textContent = `${p.name} · Age ${age} · ${p.weightKg}kg · ${p.heightCm}cm (BMI ${bmi}) · ${p.workoutMode.toUpperCase()} · ${p.dietType.toUpperCase()}`;
+
+    el('profName').value = p.name || '';
+    el('profEmail').value = p.email || '';
+    el('profDob').value = p.dob || '';
+    el('profWeight').value = p.weightKg || '';
+    el('profHeight').value = p.heightCm || '';
+    el('profGoal').value = p.goal || 'muscle_gain';
+    el('profMode').value = p.workoutMode || 'gym';
+    el('profDiet').value = p.dietType || 'veg';
+    updateLiveProfileCalc();
+  } else {
+    authBtn.textContent = 'Sign In';
   }
-  renderLogs();
+
+  // Sync Home/Gym segmented buttons
+  const mode = p?.workoutMode || state.formMode || 'gym';
+  document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+  el('planMode').textContent = mode === 'home' ? 'Home' : 'Gym';
+}
+
+function updateLiveProfileCalc() {
+  const age = calcAge(el('profDob').value);
+  const w = Number(el('profWeight').value);
+  const h = Number(el('profHeight').value);
+  const bmi = calcBmi(w, h);
+  const goal = el('profGoal').value;
+
+  el('calcAge').textContent = age ? `${age} yrs` : '—';
+  el('calcBmi').textContent = bmi || '—';
+  el('calcCals').textContent = w ? `${goal === 'fat_loss' ? Math.max(1500, Math.round(w * 24)) : Math.round(w * 32)} kcal` : '—';
+  el('calcProt').textContent = w ? `${Math.round(w * 1.6)}g` : '—';
+}
+
+['profDob', 'profWeight', 'profHeight', 'profGoal'].forEach((id) => {
+  el(id).addEventListener('input', updateLiveProfileCalc);
+});
+
+el('authNavBtn').addEventListener('click', () => {
+  if (state.profile?.email) {
+    switchView('profile');
+  } else {
+    el('authDialog').showModal();
+  }
+});
+
+el('closeAuthBtn').addEventListener('click', () => el('authDialog').close());
+
+document.querySelectorAll('[data-auth-tab]').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    state.authTab = tab.dataset.authTab;
+    document.querySelectorAll('[data-auth-tab]').forEach((t) => t.classList.remove('active'));
+    tab.classList.add('active');
+    el('authNameWrap').style.display = state.authTab === 'signup' ? 'grid' : 'none';
+    el('authTitle').textContent = state.authTab === 'signup' ? 'Create Your Akhada Account' : 'Sign In to Your Training Space';
+  });
+});
+
+el('authForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const email = el('authEmail').value.trim();
+  const name = el('authName').value.trim() || state.profile?.name || email.split('@')[0];
+  state.profile = {
+    name,
+    email,
+    dob: state.profile?.dob || '2003-01-15',
+    weightKg: state.profile?.weightKg || 70,
+    heightCm: state.profile?.heightCm || 174,
+    goal: state.profile?.goal || 'muscle_gain',
+    workoutMode: state.profile?.workoutMode || 'gym',
+    dietType: state.profile?.dietType || 'veg',
+    age: calcAge(state.profile?.dob || '2003-01-15')
+  };
+  writeJSON(KEYS.auth, { email, signedIn: true });
+  writeJSON(KEYS.profile, state.profile);
+  updateProfileUI();
+  el('authDialog').close();
+  switchView('profile');
+  el('profileStatus').textContent = 'Signed in! Confirm your DOB, weight & height below to build your custom plan.';
+});
+
+el('profileForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  state.profile = {
+    name: el('profName').value.trim(),
+    email: el('profEmail').value.trim(),
+    dob: el('profDob').value,
+    age: calcAge(el('profDob').value),
+    weightKg: Number(el('profWeight').value),
+    heightCm: Number(el('profHeight').value),
+    goal: el('profGoal').value,
+    workoutMode: el('profMode').value,
+    dietType: el('profDiet').value
+  };
+  state.formMode = state.profile.workoutMode;
+  writeJSON(KEYS.profile, state.profile);
+  updateProfileUI();
+  renderExercises();
+  el('profileStatus').textContent = 'Profile saved! Generating your tailored fit & desi diet plan…';
+  await generatePlan();
+  switchView('plan');
+});
+
+el('logoutBtn').addEventListener('click', () => {
+  localStorage.removeItem(KEYS.auth);
+  localStorage.removeItem(KEYS.profile);
+  state.profile = null;
+  el('heroGreeting').textContent = 'Ready to train, Champion?';
+  updateProfileUI();
+  el('profileStatus').textContent = 'Signed out cleanly.';
+});
+
+document.querySelectorAll('[data-mode]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const mode = btn.dataset.mode;
+    state.formMode = mode;
+    if (state.profile) {
+      state.profile.workoutMode = mode;
+      writeJSON(KEYS.profile, state.profile);
+    }
+    updateProfileUI();
+    renderExercises();
+  });
+});
+
+// ========== FIT & DIET PLAN ==========
+function renderPlan(plan) {
+  if (!plan) return;
+  state.plan = plan;
+  writeJSON(KEYS.plan, plan);
+  el('planOverviewBanner').textContent = plan.summary;
+  el('planOverviewBanner').classList.remove('hidden');
+  el('planCalories').textContent = `${plan.calories} kcal`;
+  el('planProtein').textContent = `${plan.proteinGrams}g`;
+  el('kpiCalories').textContent = plan.calories;
+  el('kpiProtein').textContent = `${plan.proteinGrams}g`;
+
+  const splitEl = el('workoutSplitList');
+  splitEl.textContent = '';
+  for (const day of plan.workoutSplit || []) {
+    const card = document.createElement('div');
+    card.className = 'plan-day';
+    const h3 = document.createElement('h3');
+    h3.textContent = day.day;
+    const ul = document.createElement('ul');
+    for (const ex of day.exercises || []) {
+      const li = document.createElement('li');
+      li.textContent = ex;
+      ul.appendChild(li);
+    }
+    card.append(h3, ul);
+    splitEl.appendChild(card);
+  }
+
+  const dietEl = el('dietPlanList');
+  dietEl.textContent = '';
+  for (const meal of plan.dietPlan || []) {
+    const card = document.createElement('div');
+    card.className = 'plan-day meal';
+    const h3 = document.createElement('h3');
+    h3.textContent = meal.meal;
+    const p = document.createElement('p');
+    p.textContent = meal.items;
+    card.append(h3, p);
+    dietEl.appendChild(card);
+  }
+}
+
+async function generatePlan() {
+  el('generatePlanBtn').disabled = true;
+  el('generatePlanBtn').textContent = 'Building Plan…';
+  try {
+    const profile = state.profile || {
+      name: 'Athlete',
+      age: 22,
+      weightKg: 70,
+      heightCm: 174,
+      goal: 'muscle_gain',
+      workoutMode: state.formMode,
+      dietType: 'veg'
+    };
+    const res = await fetch('/api/plan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profile, languageCode: state.currentLanguage })
+    });
+    const data = await res.json();
+    if (data.ok && data.plan) renderPlan(data.plan);
+  } catch (err) {
+    el('planOverviewBanner').textContent = `Could not generate plan: ${err.message}`;
+    el('planOverviewBanner').classList.remove('hidden');
+  } finally {
+    el('generatePlanBtn').disabled = false;
+    el('generatePlanBtn').textContent = 'Generate My Plan';
+  }
+}
+
+el('generatePlanBtn').addEventListener('click', generatePlan);
+
+el('translatePlanBtn').addEventListener('click', async () => {
+  if (!state.plan?.summary) return;
+  const targetLanguageCode = el('planTranslateSelect').value;
+  el('translatePlanBtn').disabled = true;
+  try {
+    const res = await fetch('/api/translate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        input: state.plan.summary,
+        sourceLanguageCode: 'auto',
+        targetLanguageCode
+      })
+    });
+    const data = await res.json();
+    if (data.ok && data.translation?.translatedText) {
+      el('planOverviewBanner').textContent = data.translation.translatedText;
+    }
+  } finally {
+    el('translatePlanBtn').disabled = false;
+  }
+});
+
+// ========== DASHBOARD VOICE/TEXT COACH ==========
+function setStatus(msg) { el('statusText').textContent = msg; }
+
+function renderLogs() {
+  const count = state.logs.length;
+  el('streakCount').textContent = `${count} ${count === 1 ? 'log' : 'logs'}`;
+  el('kpiLogs').textContent = count;
+  const list = el('sessionLogList');
+  list.textContent = '';
+  if (count === 0) {
+    const li = document.createElement('li');
+    li.className = 'muted empty';
+    li.textContent = 'No logs yet today. Start your first set!';
+    list.appendChild(li);
+    return;
+  }
+  for (const item of state.logs) {
+    const li = document.createElement('li');
+    li.className = 'session-item';
+    const meta = document.createElement('div');
+    meta.className = 'session-meta';
+    meta.innerHTML = `<span>${item.languageCode} · ${item.recommendation || 'logged'}</span><span>${item.time}</span>`;
+    const text = document.createElement('div');
+    text.textContent = item.text.length > 90 ? `${item.text.slice(0, 90)}…` : item.text;
+    li.append(meta, text);
+    list.appendChild(li);
+  }
 }
 
 function saveLog(entry) {
   state.logs.unshift(entry);
-  state.logs = state.logs.slice(0, 15);
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.logs));
-  } catch {
-    // ignore storage quota errors
-  }
+  state.logs = state.logs.slice(0, 20);
+  writeJSON(KEYS.logs, state.logs);
   renderLogs();
-}
-
-function renderLogs() {
-  const count = state.logs.length;
-  el.streakCount.textContent = `${count} ${count === 1 ? 'log' : 'logs'}`;
-  el.sessionLogList.textContent = '';
-
-  if (count === 0) {
-    const li = document.createElement('li');
-    li.className = 'muted empty-item';
-    li.textContent = 'No logs yet today. Hit your first set!';
-    el.sessionLogList.appendChild(li);
-    return;
-  }
-
-  for (const item of state.logs) {
-    const li = document.createElement('li');
-    li.className = 'session-item';
-
-    const meta = document.createElement('div');
-    meta.className = 'session-item-meta';
-    const langSpan = document.createElement('span');
-    langSpan.textContent = `${item.languageCode} · ${item.recommendation || 'logged'}`;
-    const timeSpan = document.createElement('span');
-    timeSpan.textContent = item.time;
-    meta.append(langSpan, timeSpan);
-
-    const text = document.createElement('div');
-    text.textContent = item.text.length > 90 ? `${item.text.slice(0, 90)}…` : item.text;
-
-    li.append(meta, text);
-    el.sessionLogList.appendChild(li);
-  }
 }
 
 function renderReadiness(readiness) {
   if (!readiness) return;
   const label = RECOMMENDATION_LABELS[readiness.recommendation] || readiness.recommendation;
-  el.readinessRecommendation.textContent = `Next Call: ${label}`;
-
+  el('readinessRecommendation').textContent = `Next Call: ${label}`;
   const probs = readiness.probabilities || {};
-  for (const row of el.probabilityBars.querySelectorAll('.prob-row')) {
-    const key = row.dataset.key;
-    const pct = Math.round(Math.max(0, Math.min(1, Number(probs[key] ?? 0))) * 100);
+  for (const row of el('probabilityBars').querySelectorAll('.prob-row')) {
+    const pct = Math.round(Math.max(0, Math.min(1, Number(probs[row.dataset.key] ?? 0))) * 100);
     row.querySelector('.prob-val').textContent = `${pct}%`;
     row.querySelector('.prob-fill').style.width = `${pct}%`;
   }
-
   if (readiness.injuryRisk) {
     const riskPct = Math.round(Number(readiness.injuryRisk.yes ?? 0) * 100);
-    el.injuryAlert.classList.remove('hidden', 'injury-safe');
+    const alert = el('injuryAlert');
+    alert.classList.remove('hidden', 'safe');
     if (readiness.injuryRisk.flagged) {
-      el.injuryAlert.textContent = `⚠️ Elevated fatigue/injury risk (${riskPct}%). Warm up carefully, reduce load if pain persists.`;
+      alert.textContent = `⚠️ Elevated fatigue/injury risk (${riskPct}%). Warm up carefully or deload.`;
     } else {
-      el.injuryAlert.classList.add('injury-safe');
-      el.injuryAlert.textContent = `✅ Low injury risk (${riskPct}%). Keep reps controlled and breathe steadily.`;
+      alert.classList.add('safe');
+      alert.textContent = `✅ Low injury risk (${riskPct}%). Good to train with crisp form.`;
     }
   }
 }
@@ -142,332 +419,660 @@ function renderReadiness(readiness) {
 function renderCoach(coach) {
   if (!coach) return;
   state.lastReply = coach.reply || '';
-  el.coachCard.classList.remove('hidden');
-  el.coachReply.textContent = state.lastReply;
-  el.coachMeta.textContent = `${coach.product} · ${coach.mode === 'live' ? 'Live' : 'Demo'}`;
-  el.translationBox.classList.add('hidden');
-  el.ttsAudio.classList.add('hidden');
+  el('coachCard').classList.remove('hidden');
+  el('coachReply').textContent = state.lastReply;
+  el('coachMeta').textContent = `${coach.product} · ${coach.mode === 'live' ? 'Live' : 'Demo'}`;
+  el('translationBox').classList.add('hidden');
+  el('ttsAudio').classList.add('hidden');
 }
 
-async function initApp() {
-  loadLogs();
-  updateTimerDisplay();
-
-  try {
-    const [healthRes, langRes] = await Promise.all([
-      fetch('/api/health').then((r) => r.json()),
-      fetch('/api/languages').then((r) => r.json())
-    ]);
-
-    if (healthRes.mode === 'live') {
-      el.modeBadge.textContent = 'Live · Sarvam API';
-      el.modeBadge.className = 'badge badge-live';
-    } else {
-      el.modeBadge.textContent = 'Demo Mode · Add API Key';
-      el.modeBadge.className = 'badge badge-demo';
-    }
-
-    state.languages = langRes.languages || [];
-    el.languageSelect.textContent = '';
-    el.translateSelect.textContent = '';
-
-    for (const lang of state.languages) {
-      const opt1 = document.createElement('option');
-      opt1.value = lang.code;
-      opt1.textContent = `${lang.nativeName} (${lang.name})`;
-      el.languageSelect.appendChild(opt1);
-
-      const opt2 = document.createElement('option');
-      opt2.value = lang.code;
-      opt2.textContent = lang.name;
-      el.translateSelect.appendChild(opt2);
-    }
-
-    el.languageSelect.value = 'hi-IN';
-    el.translateSelect.value = 'en-IN';
-  } catch (err) {
-    setStatus(`Startup check failed: ${err.message}`);
-  }
-}
-
-el.languageSelect.addEventListener('change', () => {
-  state.currentLanguage = el.languageSelect.value;
-  const lang = state.languages.find((l) => l.code === state.currentLanguage);
-  if (lang?.samplePrompt && !el.logInput.value.trim()) {
-    el.logInput.placeholder = lang.samplePrompt;
-  }
+document.querySelectorAll('[data-sample]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    el('logInput').value = SAMPLE_PROMPTS[btn.dataset.sample] || '';
+    el('logInput').focus();
+  });
 });
 
-for (const btn of document.querySelectorAll('[data-sample]')) {
-  btn.addEventListener('click', () => {
-    const key = btn.dataset.sample;
-    if (SAMPLE_PROMPTS[key]) {
-      el.logInput.value = SAMPLE_PROMPTS[key];
-      el.logInput.focus();
-    }
-  });
-}
-
-el.logForm.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const message = el.logInput.value.trim();
+el('logForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const message = el('logInput').value.trim();
   if (!message) return;
-
-  el.submitBtn.disabled = true;
+  el('submitBtn').disabled = true;
   setStatus('Calling Sarvam 105B + Sarvam Prism…');
-
   try {
     const res = await fetch('/api/coach', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        message,
-        languageCode: state.currentLanguage,
-        history: state.history
-      })
+      body: JSON.stringify({ message, languageCode: state.currentLanguage, history: state.history })
     });
     const data = await res.json();
-    if (!res.ok || !data.ok) {
-      throw new Error(data.error || 'Could not process workout log.');
-    }
-
+    if (!res.ok || !data.ok) throw new Error(data.error || 'Error');
     renderCoach(data.coach);
     renderReadiness(data.readiness);
-
-    state.history.push(
-      { role: 'user', content: message },
-      { role: 'assistant', content: data.coach.reply }
-    );
+    state.history.push({ role: 'user', content: message }, { role: 'assistant', content: data.coach.reply });
     state.history = state.history.slice(-6);
-
-    saveLog({
-      text: message,
-      languageCode: state.currentLanguage,
-      recommendation: data.readiness?.recommendation || '',
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    });
-
-    setStatus(`Logged in ${state.currentLanguage}. Ready for your next set.`);
+    saveLog({ text: message, languageCode: state.currentLanguage, recommendation: data.readiness?.recommendation, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+    setStatus(`Logged in ${state.currentLanguage}.`);
   } catch (err) {
     setStatus(`Error: ${err.message}`);
   } finally {
-    el.submitBtn.disabled = false;
+    el('submitBtn').disabled = false;
   }
 });
 
 async function blobToBase64(blob) {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const result = String(reader.result || '');
-      resolve(result.includes(',') ? result.split(',')[1] : result);
+    const r = new FileReader();
+    r.onloadend = () => {
+      const s = String(r.result || '');
+      resolve(s.includes(',') ? s.split(',')[1] : s);
     };
-    reader.onerror = reject;
-    reader.readAsDataURL(blob);
+    r.onerror = reject;
+    r.readAsDataURL(blob);
   });
 }
 
-el.micBtn.addEventListener('click', async () => {
-  if (state.recording && state.mediaRecorder) {
-    state.mediaRecorder.stop();
-    return;
+async function speakText(text, audioEl) {
+  const res = await fetch('/api/speak', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, languageCode: state.currentLanguage })
+  });
+  const data = await res.json();
+  if (data.ok && data.speech?.audioBase64) {
+    audioEl.src = `data:${data.speech.mimeType || 'audio/wav'};base64,${data.speech.audioBase64}`;
+    audioEl.classList.remove('hidden');
+    await audioEl.play().catch(() => {});
+  } else if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = state.currentLanguage;
+    window.speechSynthesis.speak(u);
   }
+}
 
-  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-    setStatus('Microphone recording not supported in this browser. Type your log instead.');
-    return;
-  }
+el('listenBtn').addEventListener('click', () => state.lastReply && speakText(state.lastReply, el('ttsAudio')));
 
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
-    const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
-
-    state.audioChunks = [];
-    state.mediaRecorder = recorder;
-    state.recording = true;
-    el.micBtn.classList.add('mic-recording');
-    el.micBtn.setAttribute('aria-pressed', 'true');
-    el.micLabel.textContent = 'Stop Recording';
-    setStatus('Listening… speak your sets, reps, or meal.');
-
-    recorder.ondataavailable = (e) => {
-      if (e.data.size > 0) state.audioChunks.push(e.data);
-    };
-
-    recorder.onstop = async () => {
-      state.recording = false;
-      el.micBtn.classList.remove('mic-recording');
-      el.micBtn.setAttribute('aria-pressed', 'false');
-      el.micLabel.textContent = 'Speak Log (Saaras)';
-      stream.getTracks().forEach((t) => t.stop());
-
-      const audioBlob = new Blob(state.audioChunks, { type: recorder.mimeType || 'audio/webm' });
-      setStatus('Transcribing with Saaras + generating coaching…');
-
-      try {
-        const audioBase64 = await blobToBase64(audioBlob);
-        const res = await fetch('/api/voice-log', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            audioBase64,
-            mimeType: audioBlob.type || 'audio/webm',
-            languageCode: state.currentLanguage
-          })
-        });
-        const data = await res.json();
-        if (!res.ok || !data.ok) {
-          throw new Error(data.error || 'Voice transcription failed.');
-        }
-
-        if (data.stt?.transcript) {
-          el.logInput.value = data.stt.transcript;
-        }
-        renderCoach(data.coach);
-        renderReadiness(data.readiness);
-        if (data.stt?.transcript) {
-          saveLog({
-            text: data.stt.transcript,
-            languageCode: state.currentLanguage,
-            recommendation: data.readiness?.recommendation || '',
-            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-          });
-        }
-        setStatus(`Voice log processed (${data.stt?.mode === 'live' ? 'Live Saaras' : 'Demo preview'}).`);
-      } catch (err) {
-        setStatus(`Voice error: ${err.message}`);
-      }
-    };
-
-    recorder.start();
-  } catch (err) {
-    setStatus(`Microphone permission denied or unavailable: ${err.message}`);
-  }
-});
-
-el.listenBtn.addEventListener('click', async () => {
+el('translateBtn').addEventListener('click', async () => {
   if (!state.lastReply) return;
-  el.listenBtn.disabled = true;
-  setStatus('Generating spoken cue with Bulbul…');
-
-  try {
-    const res = await fetch('/api/speak', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        text: state.lastReply,
-        languageCode: state.currentLanguage
-      })
-    });
-    const data = await res.json();
-    if (!res.ok || !data.ok) {
-      throw new Error(data.error || 'Speech synthesis failed.');
-    }
-
-    const speech = data.speech;
-    if (speech?.audioBase64) {
-      el.ttsAudio.src = `data:${speech.mimeType || 'audio/wav'};base64,${speech.audioBase64}`;
-      el.ttsAudio.classList.remove('hidden');
-      await el.ttsAudio.play().catch(() => {});
-      setStatus('Playing Bulbul voice cue.');
-    } else if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(state.lastReply);
-      utterance.lang = state.currentLanguage;
-      window.speechSynthesis.speak(utterance);
-      setStatus('Demo mode: playing browser speech preview (add API key for Bulbul).');
-    } else {
-      setStatus('Demo mode: add SARVAM_API_KEY in .env for Bulbul TTS audio.');
-    }
-  } catch (err) {
-    setStatus(`TTS error: ${err.message}`);
-  } finally {
-    el.listenBtn.disabled = false;
-  }
-});
-
-el.translateBtn.addEventListener('click', async () => {
-  if (!state.lastReply) return;
-  const targetLanguageCode = el.translateSelect.value;
-  el.translateBtn.disabled = true;
-  setStatus(`Translating coach cue to ${targetLanguageCode} with Mayura…`);
-
+  const targetLanguageCode = el('translateSelect').value;
+  el('translateBtn').disabled = true;
   try {
     const res = await fetch('/api/translate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        input: state.lastReply,
-        sourceLanguageCode: 'auto',
-        targetLanguageCode
-      })
+      body: JSON.stringify({ input: state.lastReply, sourceLanguageCode: 'auto', targetLanguageCode })
     });
     const data = await res.json();
-    if (!res.ok || !data.ok) {
-      throw new Error(data.error || 'Translation failed.');
+    if (data.ok) {
+      el('translationLabel').textContent = `Translated (${targetLanguageCode})`;
+      el('translationText').textContent = data.translation.translatedText;
+      el('translationBox').classList.remove('hidden');
     }
-
-    const targetLang = state.languages.find((l) => l.code === targetLanguageCode);
-    el.translationLabel.textContent = `Translated to ${targetLang ? targetLang.name : targetLanguageCode}`;
-    el.translationText.textContent = data.translation.translatedText;
-    el.translationBox.classList.remove('hidden');
-    setStatus('Translation complete.');
-  } catch (err) {
-    setStatus(`Translate error: ${err.message}`);
   } finally {
-    el.translateBtn.disabled = false;
+    el('translateBtn').disabled = false;
   }
 });
 
-function updateTimerDisplay() {
-  const mins = String(Math.floor(state.timerRemaining / 60)).padStart(2, '0');
-  const secs = String(state.timerRemaining % 60).padStart(2, '0');
-  el.timerDisplay.textContent = `${mins}:${secs}`;
+// Simple mic recorder reusable for Dashboard + Buddy
+let activeRecorder = null;
+function attachMic(btn, onTranscript, onStatus) {
+  btn.addEventListener('click', async () => {
+    if (activeRecorder) {
+      activeRecorder.stop();
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      onStatus?.('Mic unavailable in this browser.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
+      const rec = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      const chunks = [];
+      activeRecorder = rec;
+      btn.classList.add('mic-recording');
+      btn.setAttribute('aria-pressed', 'true');
+      onStatus?.('Listening… click again to stop.');
+      rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      rec.onstop = async () => {
+        activeRecorder = null;
+        btn.classList.remove('mic-recording');
+        btn.setAttribute('aria-pressed', 'false');
+        stream.getTracks().forEach((t) => t.stop());
+        onStatus?.('Transcribing with Saaras…');
+        try {
+          const audioBase64 = await blobToBase64(new Blob(chunks, { type: rec.mimeType || 'audio/webm' }));
+          const res = await fetch('/api/voice-log', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ audioBase64, mimeType: rec.mimeType || 'audio/webm', languageCode: state.currentLanguage })
+          });
+          const data = await res.json();
+          if (data.ok && data.stt?.transcript) {
+            onTranscript(data.stt.transcript, data);
+          } else {
+            onStatus?.('Could not hear clearly — try again.');
+          }
+        } catch (err) {
+          onStatus?.(`Mic error: ${err.message}`);
+        }
+      };
+      rec.start();
+    } catch (err) {
+      onStatus?.(`Mic blocked: ${err.message}`);
+    }
+  });
 }
 
-function stopTimer() {
-  if (state.timerInterval) {
-    clearInterval(state.timerInterval);
-    state.timerInterval = null;
-  }
-  el.timerToggleBtn.textContent = 'Start';
-}
+attachMic(
+  el('micBtn'),
+  (transcript, data) => {
+    el('logInput').value = transcript;
+    renderCoach(data.coach);
+    renderReadiness(data.readiness);
+    saveLog({ text: transcript, languageCode: state.currentLanguage, recommendation: data.readiness?.recommendation, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+    setStatus('Voice log analyzed!');
+  },
+  setStatus
+);
 
-for (const btn of document.querySelectorAll('.timer-preset')) {
+// ========== REST TIMER ==========
+function updateTimer() {
+  el('timerDisplay').textContent = `${String(Math.floor(state.timerRemaining / 60)).padStart(2, '0')}:${String(state.timerRemaining % 60).padStart(2, '0')}`;
+}
+function stopRestTimer() {
+  clearInterval(state.timerInterval);
+  state.timerInterval = null;
+  el('timerToggleBtn').textContent = 'Start';
+}
+document.querySelectorAll('.timer-preset').forEach((btn) => {
   btn.addEventListener('click', () => {
-    stopTimer();
+    stopRestTimer();
     document.querySelectorAll('.timer-preset').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     state.timerPreset = Number(btn.dataset.seconds) || 90;
     state.timerRemaining = state.timerPreset;
-    updateTimerDisplay();
+    updateTimer();
   });
-}
-
-el.timerToggleBtn.addEventListener('click', () => {
-  if (state.timerInterval) {
-    stopTimer();
-    return;
-  }
-  if (state.timerRemaining <= 0) {
-    state.timerRemaining = state.timerPreset;
-  }
-  el.timerToggleBtn.textContent = 'Pause';
+});
+el('timerToggleBtn').addEventListener('click', () => {
+  if (state.timerInterval) return stopRestTimer();
+  if (state.timerRemaining <= 0) state.timerRemaining = state.timerPreset;
+  el('timerToggleBtn').textContent = 'Pause';
   state.timerInterval = setInterval(() => {
     state.timerRemaining -= 1;
-    updateTimerDisplay();
+    updateTimer();
     if (state.timerRemaining <= 0) {
-      stopTimer();
-      setStatus('Rest timer done — time for your next set!');
+      stopRestTimer();
+      setStatus('Rest complete — hit your next set!');
     }
   }, 1000);
 });
-
-el.timerResetBtn.addEventListener('click', () => {
-  stopTimer();
+el('timerResetBtn').addEventListener('click', () => {
+  stopRestTimer();
   state.timerRemaining = state.timerPreset;
-  updateTimerDisplay();
+  updateTimer();
 });
 
-initApp();
+// ========== LIVE CAMERA FORM CHECK ==========
+function renderExercises() {
+  const strip = el('exerciseStrip');
+  strip.textContent = '';
+  const list = EXERCISES[state.formMode] || EXERCISES.gym;
+  if (!list.some((x) => x.id === state.selectedExercise)) {
+    state.selectedExercise = list[0].id;
+  }
+  for (const item of list) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `quick-pill ${item.id === state.selectedExercise ? 'active' : ''}`;
+    b.textContent = item.label;
+    b.addEventListener('click', () => {
+      state.selectedExercise = item.id;
+      el('activeExerciseTitle').textContent = item.id;
+      renderExercises();
+    });
+    strip.appendChild(b);
+  }
+  el('activeExerciseTitle').textContent = state.selectedExercise;
+  document.querySelectorAll('[data-form-mode]').forEach((b) => b.classList.toggle('active', b.dataset.formMode === state.formMode));
+}
+
+document.querySelectorAll('[data-form-mode]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.formMode = btn.dataset.formMode;
+    renderExercises();
+  });
+});
+
+function updateJointHUD(evalResult) {
+  state.lastSnapshot = evalResult.angles;
+  const items = [
+    ['Shoulder', `${evalResult.coords.shoulder} (${evalResult.angles.shoulder}°)`],
+    ['Elbow', `${evalResult.coords.elbow} (${evalResult.angles.elbow}°)`],
+    ['Hip', `${evalResult.coords.hip} (${evalResult.angles.hip}°)`],
+    ['Knee', `${evalResult.coords.knee} (${evalResult.angles.knee}°)`],
+    ['Ankle', `${evalResult.coords.ankle}`],
+    ['Torso Tilt', `${evalResult.angles.torsoTilt}°`]
+  ];
+  const grid = el('jointReadout');
+  grid.textContent = '';
+  for (const [label, val] of items) {
+    const div = document.createElement('div');
+    div.className = 'joint-item';
+    div.innerHTML = `<span>${label}</span><strong>${val}</strong>`;
+    grid.appendChild(div);
+  }
+
+  const badge = el('formLiveBadge');
+  if (evalResult.issues.length > 0) {
+    badge.textContent = `FIX: ${evalResult.issues[0].split('—')[0].slice(0, 26)}`;
+    badge.className = 'hud-pill hud-warn';
+    evalResult.issues.forEach((m) => state.mistakes.add(m));
+    renderMistakeList();
+  } else {
+    badge.textContent = 'GOOD FORM';
+    badge.className = 'hud-pill hud-good';
+  }
+
+  // Simple rep counter based on primary exercise joint
+  const primary = state.selectedExercise.toLowerCase().includes('curl') || state.selectedExercise.toLowerCase().includes('push')
+    ? evalResult.angles.elbow
+    : evalResult.angles.knee;
+  if (primary < 110 && state.repStage === 'up') {
+    state.repStage = 'down';
+  } else if (primary > 152 && state.repStage === 'down') {
+    state.repStage = 'up';
+    state.repCount += 1;
+    el('repCount').textContent = state.repCount;
+  }
+}
+
+function renderMistakeList() {
+  const ul = el('mistakeList');
+  ul.textContent = '';
+  if (state.mistakes.size === 0) {
+    const li = document.createElement('li');
+    li.className = 'muted';
+    li.textContent = 'No form issues flagged yet.';
+    ul.appendChild(li);
+    return;
+  }
+  for (const m of state.mistakes) {
+    const li = document.createElement('li');
+    li.textContent = m;
+    ul.appendChild(li);
+  }
+}
+
+function resetSetCounters() {
+  state.repCount = 0;
+  state.repStage = 'up';
+  state.mistakes = new Set();
+  state.setStartTime = Date.now();
+  el('repCount').textContent = '0';
+  el('setTimer').textContent = '0s';
+  renderMistakeList();
+  clearInterval(state.setTimerInterval);
+  state.setTimerInterval = setInterval(() => {
+    el('setTimer').textContent = `${Math.floor((Date.now() - state.setStartTime) / 1000)}s`;
+  }, 500);
+}
+
+function stopCameraOrSim() {
+  state.poseRunning = false;
+  state.simRunning = false;
+  cancelAnimationFrame(state.rafId);
+  clearInterval(state.setTimerInterval);
+  if (state.poseStream) {
+    state.poseStream.getTracks().forEach((t) => t.stop());
+    state.poseStream = null;
+  }
+  el('poseVideo').srcObject = null;
+  el('startCamBtn').classList.remove('hidden');
+  el('stopCamBtn').classList.add('hidden');
+  el('poseOverlayHint').classList.remove('hidden');
+}
+
+el('startCamBtn').addEventListener('click', async () => {
+  stopCameraOrSim();
+  el('camStatus').textContent = 'Requesting camera & loading MediaPipe Pose tracker…';
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 } });
+    state.poseStream = stream;
+    const video = el('poseVideo');
+    video.srcObject = stream;
+    await video.play();
+    el('poseOverlayHint').classList.add('hidden');
+    el('startCamBtn').classList.add('hidden');
+    el('stopCamBtn').classList.remove('hidden');
+
+    if (!state.poseLandmarker) {
+      state.poseLandmarker = await loadMediaPipePose();
+    }
+
+    state.poseRunning = true;
+    resetSetCounters();
+    el('camStatus').textContent = 'Live joint tracking active — perform your reps in frame!';
+
+    const canvas = el('poseCanvas');
+    const ctx = canvas.getContext('2d');
+    const loop = () => {
+      if (!state.poseRunning) return;
+      canvas.width = video.videoWidth || 640;
+      canvas.height = video.videoHeight || 480;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const results = state.poseLandmarker.detectForVideo(video, performance.now());
+      if (results.landmarks && results.landmarks[0]) {
+        const lm = results.landmarks[0].map((p) => ({ ...p, x: 1 - p.x })); // mirror to match video
+        const evalRes = evaluateLandmarks(lm, state.selectedExercise);
+        drawSkeleton(ctx, lm, canvas.width, canvas.height, evalRes.issues.length ? '#ef4444' : '#c8ff3e');
+        updateJointHUD(evalRes);
+      }
+      state.rafId = requestAnimationFrame(loop);
+    };
+    loop();
+  } catch (err) {
+    el('camStatus').textContent = `Camera/Pose unavailable (${err.message}). Click "Simulate Demo Set" to test the joint tracker!`;
+  }
+});
+
+el('stopCamBtn').addEventListener('click', () => {
+  stopCameraOrSim();
+  el('camStatus').textContent = 'Camera stopped. Click Finish Set & Analyze to review your form.';
+});
+
+el('simSetBtn').addEventListener('click', () => {
+  stopCameraOrSim();
+  el('poseOverlayHint').classList.add('hidden');
+  el('startCamBtn').classList.add('hidden');
+  el('stopCamBtn').classList.remove('hidden');
+  state.simRunning = true;
+  resetSetCounters();
+  el('camStatus').textContent = 'Simulating live joint coordinates — click Finish Set & Analyze anytime!';
+
+  const canvas = el('poseCanvas');
+  const ctx = canvas.getContext('2d');
+  const t0 = performance.now();
+  const simLoop = (now) => {
+    if (!state.simRunning) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // Subtle athletic grid background
+    ctx.fillStyle = '#0d1218';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < canvas.width; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
+    for (let y = 0; y < canvas.height; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
+
+    const lm = buildSimulatedFrame((now - t0) / 1000, state.selectedExercise);
+    const evalRes = evaluateLandmarks(lm, state.selectedExercise);
+    drawSkeleton(ctx, lm, canvas.width, canvas.height, evalRes.issues.length ? '#ef4444' : '#c8ff3e');
+    updateJointHUD(evalRes);
+    state.rafId = requestAnimationFrame(simLoop);
+  };
+  state.rafId = requestAnimationFrame(simLoop);
+});
+
+el('finishSetBtn').addEventListener('click', async () => {
+  const durationSec = state.setStartTime ? Math.max(1, Math.floor((Date.now() - state.setStartTime) / 1000)) : 20;
+  stopCameraOrSim();
+  el('camStatus').textContent = 'Sending joint stats to Sarvam 105B + Prism for injury-risk review…';
+  el('finishSetBtn').disabled = true;
+  try {
+    const res = await fetch('/api/form-analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        exercise: state.selectedExercise,
+        workoutMode: state.formMode,
+        reps: Math.max(state.repCount, 1),
+        durationSec,
+        mistakes: Array.from(state.mistakes),
+        jointSnapshot: state.lastSnapshot,
+        languageCode: state.currentLanguage
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || 'Analysis failed');
+
+    state.lastFormAnalysis = data.result.analysis;
+    el('formAnalysisCard').classList.remove('hidden');
+    el('formAnalysisText').textContent = state.lastFormAnalysis;
+    const ib = el('formInjuryBox');
+    ib.classList.remove('hidden', 'safe');
+    ib.textContent = data.result.injuryWarning;
+    if (state.mistakes.size === 0) ib.classList.add('safe');
+
+    renderReadiness(data.result.readiness);
+    state.cameraSets += 1;
+    writeJSON(KEYS.setsCount, state.cameraSets);
+    el('kpiSets').textContent = state.cameraSets;
+    el('camStatus').textContent = 'Set analyzed! Read or listen to your Hinglish feedback on the right.';
+  } catch (err) {
+    el('camStatus').textContent = `Error: ${err.message}`;
+  } finally {
+    el('finishSetBtn').disabled = false;
+  }
+});
+
+el('formSpeakBtn').addEventListener('click', () => {
+  if (state.lastFormAnalysis) speakText(state.lastFormAnalysis, el('formAudio'));
+});
+
+// ========== HINGLISH BUDDY ==========
+function appendBuddyBubble(role, text) {
+  const feed = el('buddyMessages');
+  const div = document.createElement('div');
+  div.className = `bubble ${role === 'user' ? 'bubble-user' : 'bubble-buddy'}`;
+  const label = document.createElement('strong');
+  label.textContent = role === 'user' ? (state.profile?.name || 'You') : 'Akhada Buddy';
+  const p = document.createElement('p');
+  p.textContent = text;
+  div.append(label, p);
+  if (role === 'buddy') {
+    const speakBtn = document.createElement('button');
+    speakBtn.type = 'button';
+    speakBtn.className = 'btn btn-secondary btn-sm';
+    speakBtn.style.marginTop = '0.45rem';
+    speakBtn.textContent = 'Listen (Bulbul)';
+    speakBtn.addEventListener('click', () => speakText(text, el('buddyAudio')));
+    div.appendChild(speakBtn);
+  }
+  feed.appendChild(div);
+  feed.scrollTop = feed.scrollHeight;
+}
+
+async function sendBuddyMessage(message) {
+  if (!message) return;
+  appendBuddyBubble('user', message);
+  el('buddyInput').value = '';
+  el('buddySendBtn').disabled = true;
+  try {
+    const res = await fetch('/api/buddy', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message,
+        profile: state.profile || {},
+        exerciseContext: state.selectedExercise,
+        history: state.buddyHistory
+      })
+    });
+    const data = await res.json();
+    if (data.ok && data.buddy?.reply) {
+      appendBuddyBubble('buddy', data.buddy.reply);
+      state.buddyHistory.push({ role: 'user', content: message }, { role: 'assistant', content: data.buddy.reply });
+      state.buddyHistory = state.buddyHistory.slice(-8);
+    }
+  } finally {
+    el('buddySendBtn').disabled = false;
+  }
+}
+
+el('buddyForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  sendBuddyMessage(el('buddyInput').value.trim());
+});
+
+document.querySelectorAll('.buddy-chip').forEach((c) => {
+  c.addEventListener('click', () => sendBuddyMessage(c.dataset.msg));
+});
+
+attachMic(
+  el('buddyMicBtn'),
+  (transcript) => sendBuddyMessage(transcript),
+  (msg) => { el('buddyInput').placeholder = msg; }
+);
+
+// ========== MUSIC & SPOTIFY ==========
+function loadSpotifyPlaylist(playlistId, label) {
+  el('spotifyEmbed').src = `https://open.spotify.com/embed/playlist/${encodeURIComponent(playlistId)}?utm_source=generator&theme=0`;
+  el('nowPlayingTitle').textContent = `Now Playing: ${label}`;
+}
+
+function parseSpotifyId(url) {
+  const m = String(url || '').match(/playlist[/:]([a-zA-Z0-9]+)/);
+  return m ? m[1] : null;
+}
+
+function renderSavedPlaylists() {
+  const list = readJSON(KEYS.playlists, []);
+  const wrap = el('savedPlaylists');
+  wrap.textContent = '';
+  for (const pl of list) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'quick-pill';
+    b.textContent = pl.label;
+    b.addEventListener('click', () => loadSpotifyPlaylist(pl.id, pl.label));
+    wrap.appendChild(b);
+  }
+}
+
+document.querySelectorAll('.mood-card').forEach((card) => {
+  card.addEventListener('click', () => {
+    document.querySelectorAll('.mood-card').forEach((c) => c.classList.remove('active'));
+    card.classList.add('active');
+    state.currentBpm = Number(card.dataset.bpm) || 130;
+    loadSpotifyPlaylist(card.dataset.playlist, card.dataset.label);
+    if (state.beatInterval) startBeat(); // auto-switch tempo
+  });
+});
+
+el('spotifyForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const id = parseSpotifyId(el('spotifyUrlInput').value.trim());
+  if (!id) {
+    el('nowPlayingTitle').textContent = 'Paste a valid open.spotify.com/playlist/... link';
+    return;
+  }
+  const saved = readJSON(KEYS.playlists, []);
+  const label = `My Playlist #${saved.length + 1}`;
+  saved.unshift({ id, label });
+  writeJSON(KEYS.playlists, saved.slice(0, 6));
+  renderSavedPlaylists();
+  loadSpotifyPlaylist(id, label);
+  el('spotifyUrlInput').value = '';
+});
+
+el('playlistFileInput').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const text = await file.text();
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 25);
+  const ul = el('uploadedTrackList');
+  ul.textContent = '';
+  for (const line of lines) {
+    const li = document.createElement('li');
+    li.textContent = line;
+    ul.appendChild(li);
+  }
+  el('uploadedTrackBox').classList.remove('hidden');
+});
+
+function startBeat() {
+  clearInterval(state.beatInterval);
+  if (!state.audioCtx) state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const ms = Math.round(60000 / state.currentBpm);
+  state.beatInterval = setInterval(() => {
+    const osc = state.audioCtx.createOscillator();
+    const gain = state.audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(115, state.audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(42, state.audioCtx.currentTime + 0.14);
+    gain.gain.setValueAtTime(0.28, state.audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, state.audioCtx.currentTime + 0.18);
+    osc.connect(gain);
+    gain.connect(state.audioCtx.destination);
+    osc.start();
+    osc.stop(state.audioCtx.currentTime + 0.19);
+  }, ms);
+  el('beatToggleBtn').textContent = `Stop Beat (${state.currentBpm} BPM)`;
+}
+
+el('beatToggleBtn').addEventListener('click', () => {
+  if (state.beatInterval) {
+    clearInterval(state.beatInterval);
+    state.beatInterval = null;
+    el('beatToggleBtn').textContent = 'Play Built-in Beat';
+  } else {
+    startBeat();
+  }
+});
+
+// ========== INIT ==========
+async function init() {
+  state.logs = readJSON(KEYS.logs, []);
+  state.profile = readJSON(KEYS.profile, null);
+  state.plan = readJSON(KEYS.plan, null);
+  state.cameraSets = Number(readJSON(KEYS.setsCount, 0)) || 0;
+  el('kpiSets').textContent = state.cameraSets;
+
+  renderLogs();
+  updateTimer();
+  updateProfileUI();
+  renderExercises();
+  renderSavedPlaylists();
+  if (state.plan) renderPlan(state.plan);
+
+  try {
+    const [health, langs] = await Promise.all([
+      fetch('/api/health').then((r) => r.json()),
+      fetch('/api/languages').then((r) => r.json())
+    ]);
+    const badge = el('modeBadge');
+    if (health.mode === 'live') {
+      badge.textContent = 'LIVE · SARVAM API';
+      badge.className = 'status-pill status-live';
+    } else {
+      badge.textContent = 'DEMO MODE';
+      badge.className = 'status-pill status-demo';
+    }
+    state.languages = langs.languages || [];
+    for (const selectId of ['languageSelect', 'translateSelect', 'planTranslateSelect']) {
+      const sel = el(selectId);
+      sel.textContent = '';
+      for (const lang of state.languages) {
+        const opt = document.createElement('option');
+        opt.value = lang.code;
+        opt.textContent = selectId === 'languageSelect' ? `${lang.nativeName} (${lang.name})` : lang.name;
+        sel.appendChild(opt);
+      }
+    }
+    el('languageSelect').value = 'hi-IN';
+    el('translateSelect').value = 'en-IN';
+    el('planTranslateSelect').value = 'hi-IN';
+  } catch (err) {
+    setStatus(`Startup check failed: ${err.message}`);
+  }
+
+  el('languageSelect').addEventListener('change', () => {
+    state.currentLanguage = el('languageSelect').value;
+  });
+}
+
+init();

@@ -10,7 +10,10 @@ import {
   evaluateReadinessWithPrism,
   transcribeWithSaaras,
   speakWithBulbul,
-  translateWithMayura
+  translateWithMayura,
+  generatePersonalizedPlan,
+  analyzeFormSetWithSarvam,
+  buddyChatHinglish
 } from './src/sarvam.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -206,6 +209,44 @@ const server = http.createServer(async (req, res) => {
         speaker: body.speaker ? String(body.speaker) : undefined
       });
       return sendJson(res, 200, { ok: true, speech });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/plan') {
+      const body = await readJsonBody(req);
+      const profile = body.profile || {};
+      const languageCode = String(body.languageCode || profile.languageCode || 'hi-IN');
+      const plan = await generatePersonalizedPlan({ profile, languageCode });
+      return sendJson(res, 200, { ok: true, plan });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/form-analyze') {
+      const body = await readJsonBody(req);
+      const exercise = String(body.exercise || 'Squats').trim();
+      const result = await analyzeFormSetWithSarvam({
+        exercise,
+        workoutMode: String(body.workoutMode || 'gym'),
+        reps: Number(body.reps) || 0,
+        durationSec: Number(body.durationSec) || 0,
+        mistakes: Array.isArray(body.mistakes) ? body.mistakes : [],
+        jointSnapshot: body.jointSnapshot || {},
+        languageCode: String(body.languageCode || 'hi-IN')
+      });
+      return sendJson(res, 200, { ok: true, result });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/buddy') {
+      const body = await readJsonBody(req);
+      const message = String(body.message || '').trim();
+      if (!message) {
+        return sendJson(res, 400, { ok: false, error: 'Say something to your Akhada Buddy!' });
+      }
+      const buddy = await buddyChatHinglish({
+        message,
+        profile: body.profile || {},
+        exerciseContext: String(body.exerciseContext || ''),
+        history: body.history
+      });
+      return sendJson(res, 200, { ok: true, buddy });
     }
 
     if (req.method === 'POST' && pathname === '/api/translate') {

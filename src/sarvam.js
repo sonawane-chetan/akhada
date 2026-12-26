@@ -136,6 +136,216 @@ function normalizePrismResponse(data, fallbackState) {
   };
 }
 
+export async function generatePersonalizedPlan({ profile, languageCode = 'hi-IN' }) {
+  const lang = getLanguageByCode(languageCode);
+  const apiKey = getApiKey();
+  const age = profile.age || 22;
+  const weight = Number(profile.weightKg) || 70;
+  const heightCm = Number(profile.heightCm) || 172;
+  const bmi = (weight / ((heightCm / 100) ** 2)).toFixed(1);
+  const mode = profile.workoutMode === 'home' ? 'Home Workout (bodyweight / minimal equipment)' : 'Gym Workout (full equipment)';
+  const dietType = profile.dietType || 'veg';
+  const goal = profile.goal || 'muscle_gain';
+
+  const fallbackPlan = {
+    mode: 'demo',
+    product: 'Sarvam 105B',
+    summary: `Personalized ${mode} & ${dietType.toUpperCase()} Indian diet plan for ${profile.name || 'Athlete'} (Age ${age}, ${weight}kg, ${heightCm}cm, BMI ${bmi}, Goal: ${goal.replace('_', ' ')}).`,
+    calories: goal === 'fat_loss' ? Math.max(1500, Math.round(weight * 24)) : Math.round(weight * 32),
+    proteinGrams: Math.round(weight * 1.6),
+    workoutSplit: profile.workoutMode === 'home'
+      ? [
+          { day: 'Day 1 — Push', exercises: ['Push-ups 4×12', 'Incline Desk Push-ups 3×15', 'Pike Shoulder Press 3×10', 'Plank 3×45s'] },
+          { day: 'Day 2 — Lower', exercises: ['Bodyweight Squats 4×15', 'Reverse Lunges 3×12/leg', 'Glute Bridges 3×15', 'Calf Raises 3×20'] },
+          { day: 'Day 3 — Core & Mobility', exercises: ['Dead Bug 3×12', 'Mountain Climbers 3×30s', 'Cat-Cow Stretch 2×10', 'Brisk Walk 25 min'] },
+          { day: 'Day 4 — Full Body', exercises: ['Squat to Press 3×12', 'Chair Tricep Dips 3×12', 'Wall Sit 3×45s', 'Jumping Jacks 3×45s'] }
+        ]
+      : [
+          { day: 'Day 1 — Push (Chest/Shoulders/Tri)', exercises: ['Bench Press 4×8-10', 'Incline Dumbbell Press 3×10', 'Dumbbell Shoulder Press 3×12', 'Tricep Pushdown 3×12'] },
+          { day: 'Day 2 — Pull (Back/Biceps)', exercises: ['Lat Pulldown 4×10', 'Seated Cable Row 3×12', 'Face Pulls 3×15', 'Dumbbell Bicep Curls 3×12'] },
+          { day: 'Day 3 — Legs & Core', exercises: ['Barbell/Goblet Squats 4×10', 'Romanian Deadlift 3×10', 'Walking Lunges 3×12/leg', 'Plank 3×60s'] },
+          { day: 'Day 4 — Upper Conditioning', exercises: ['Overhead Press 3×10', 'Dumbbell Rows 3×12', 'Push-ups 3×15', 'Incline Walk 20 min'] }
+        ],
+    dietPlan: [
+      { meal: 'Breakfast', items: dietType === 'veg' ? 'Besan chilla (2) + dahi + 1 banana' : '3 boiled/scrambled eggs + 2 multigrain toast + chai (low sugar)' },
+      { meal: 'Lunch', items: dietType === 'non_veg' ? '2 roti + grilled chicken/fish curry + dal + cucumber salad' : '2 roti + 1 katori thick dal + 100g paneer bhurji + salad' },
+      { meal: 'Evening Snack', items: 'Roasted chana (50g) + black coffee or whey/buttermilk' },
+      { meal: 'Dinner', items: dietType === 'veg' ? 'Soya chunk pulao or moong dal khichdi + 1 bowl curd' : 'Egg bhurji (3 eggs) or chicken tikka + 1-2 roti + veggies' }
+    ]
+  };
+
+  if (!apiKey) {
+    return fallbackPlan;
+  }
+
+  const prompt = [
+    `Create a practical Indian fitness & diet plan as strict JSON only (no markdown fences).`,
+    `User profile: Name=${profile.name}, Age=${age}, Weight=${weight}kg, Height=${heightCm}cm, BMI=${bmi}, Goal=${goal}, WorkoutMode=${mode}, DietType=${dietType}, PreferredLanguage=${lang.name}.`,
+    `Return JSON with EXACT keys:`,
+    `{ "summary": string (2 encouraging lines in Hinglish/English), "calories": number, "proteinGrams": number, "workoutSplit": [{ "day": string, "exercises": [string] }] (4 days), "dietPlan": [{ "meal": string, "items": string }] (4 Indian home-friendly meals: Breakfast, Lunch, Evening Snack, Dinner) }`
+  ].join('\n');
+
+  const response = await fetch(`${SARVAM_BASE_URL}/v1/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'api-subscription-key': apiKey,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      model: 'sarvam-105b',
+      messages: [
+        { role: 'system', content: 'You are an expert Indian strength coach and nutritionist. Output valid JSON only.' },
+        { role: 'user', content: prompt }
+      ]
+    })
+  });
+
+  if (!response.ok) {
+    return fallbackPlan;
+  }
+
+  const data = await response.json();
+  const raw = data?.choices?.[0]?.message?.content?.trim() || '';
+  try {
+    const cleaned = raw.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
+    const parsed = JSON.parse(cleaned);
+    if (Array.isArray(parsed.workoutSplit) && Array.isArray(parsed.dietPlan)) {
+      return {
+        mode: 'live',
+        product: 'Sarvam 105B',
+        summary: parsed.summary || fallbackPlan.summary,
+        calories: Number(parsed.calories) || fallbackPlan.calories,
+        proteinGrams: Number(parsed.proteinGrams) || fallbackPlan.proteinGrams,
+        workoutSplit: parsed.workoutSplit,
+        dietPlan: parsed.dietPlan
+      };
+    }
+  } catch {
+    // fallback if JSON parsing fails
+  }
+  return { ...fallbackPlan, mode: 'live-fallback', note: raw.slice(0, 280) };
+}
+
+export async function analyzeFormSetWithSarvam({ exercise, workoutMode, reps, durationSec, mistakes = [], jointSnapshot = {}, languageCode = 'hi-IN' }) {
+  const apiKey = getApiKey();
+  const lang = getLanguageByCode(languageCode);
+  const mistakeList = Array.isArray(mistakes) && mistakes.length > 0 ? mistakes : ['No major form issue detected — clean reps!'];
+  const summaryState = `Exercise: ${exercise} (${workoutMode}), Reps: ${reps}, Duration: ${durationSec}s, Mistakes: ${mistakeList.join('; ')}, Angles: ${JSON.stringify(jointSnapshot)}`;
+
+  const [readiness] = await Promise.all([
+    evaluateReadinessWithPrism({ state: summaryState })
+  ]);
+
+  if (!apiKey) {
+    const hasMistakes = mistakes.length > 0;
+    return {
+      mode: 'demo',
+      product: 'Sarvam 105B',
+      analysis: hasMistakes
+        ? `Bhai, ${exercise} ke ${reps} reps ho gaye, par dhyaan rakhna: ${mistakeList.join(', ')}. Agar aise hi heavy load ke saath continue kiya to lower back strain ya joint tendon irritation ho sakta hai. Next set mein weight thoda halka karke slow tempo (2 sec down) rakho aur core tight rakho!`
+        : `Shabaash bhai! ${exercise} ke ${reps} super clean reps lagaye. Form solid tha, injury risk kam hai. Agle set mein same clean form maintain karo aur 90s rest lelo!`,
+      injuryWarning: hasMistakes
+        ? `Potential risk: ${mistakeList[0]} can overload the surrounding joint/tendon and cause strain if repeated with heavy weight.`
+        : 'Low risk — joints stayed within a safe range of motion.',
+      readiness
+    };
+  }
+
+  const prompt = [
+    `You are Akhada Buddy, a friendly, motivating Indian gym partner speaking in natural Hinglish (easy Latin script, like "bhai", "shabaash", "dhyaan rakhna").`,
+    `The user just finished a camera-tracked set of ${exercise} (${workoutMode}).`,
+    `Stats: ${reps} reps in ${durationSec}s.`,
+    `Measured joint angles snapshot: ${JSON.stringify(jointSnapshot)}`,
+    `Detected form issues: ${mistakeList.join('; ')}`,
+    `Give a crisp 3-part response in Hinglish (max 5 sentences total):`,
+    `1. What they did well / what went wrong in their form.`,
+    `2. Exact injury or muscle/joint damage that could have happened if they kept doing it wrong.`,
+    `3. One clear fix for the next set + a quick hype line.`,
+    `If language is ${lang.name} and not Hindi/English, still keep it super friendly and natural.`
+  ].join('\n');
+
+  const response = await fetch(`${SARVAM_BASE_URL}/v1/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'api-subscription-key': apiKey,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      model: 'sarvam-105b',
+      messages: [
+        { role: 'system', content: 'You are Akhada Buddy, a supportive Hinglish gym spotter focused on safe biomechanics and injury prevention.' },
+        { role: 'user', content: prompt }
+      ]
+    })
+  });
+
+  if (!response.ok) {
+    throw new Error(`Sarvam 105B form analysis error (${response.status})`);
+  }
+
+  const data = await response.json();
+  const analysis = data?.choices?.[0]?.message?.content?.trim() || 'Set complete! Keep your form crisp next round.';
+
+  return {
+    mode: 'live',
+    product: 'Sarvam 105B',
+    analysis,
+    injuryWarning: mistakes.length > 0
+      ? `Detected: ${mistakes.join(' · ')} — slow down and fix alignment before adding weight.`
+      : 'Clean alignment detected across the tracked set.',
+    readiness
+  };
+}
+
+export async function buddyChatHinglish({ message, profile = {}, exerciseContext = '', history = [] }) {
+  const apiKey = getApiKey();
+
+  if (!apiKey) {
+    return {
+      mode: 'demo',
+      product: 'Sarvam 105B',
+      reply: `Arre bhai ${profile.name || 'champion'}! Sun, bas ek set aur — tu kar lega! Form tight rakhna, deep breath le, aur paani pee lena. Demo mode active hai, live Hinglish buddy ke liye API key add karo.`
+    };
+  }
+
+  const systemPrompt = [
+    `You are "Akhada Buddy" — a super energetic, loyal, practical Indian gym bro / spotter who ALWAYS talks in natural Hinglish (Roman Hindi + English, e.g., "Arre bhai", "ekdum mast", "chal ek aur rep", "protein poora kar").`,
+    `User: ${profile.name || 'Dost'}, Goal: ${profile.goal || 'fitness'}, Mode: ${profile.workoutMode || 'gym'}, Current Exercise: ${exerciseContext || 'General workout'}.`,
+    `Keep replies short (2-4 punchy sentences), hype them up genuinely, give safe practical form/habit advice, and never sound robotic.`
+  ].join(' ');
+
+  const sanitizedHistory = Array.isArray(history)
+    ? history.filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string').slice(-8)
+    : [];
+
+  const response = await fetch(`${SARVAM_BASE_URL}/v1/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'api-subscription-key': apiKey,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      model: 'sarvam-105b',
+      messages: [
+        { role: 'system', content: systemPrompt },
+        ...sanitizedHistory,
+        { role: 'user', content: message }
+      ]
+    })
+  });
+
+  if (!response.ok) {
+    throw new Error(`Sarvam 105B buddy error (${response.status})`);
+  }
+
+  const data = await response.json();
+  return {
+    mode: 'live',
+    product: 'Sarvam 105B',
+    reply: data?.choices?.[0]?.message?.content?.trim() || 'Chal bhai, agla set phodte hain!'
+  };
+}
+
 export async function coachWithSarvam105B({ message, languageCode = 'hi-IN', history = [] }) {
   const lang = getLanguageByCode(languageCode);
   const apiKey = getApiKey();

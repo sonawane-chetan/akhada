@@ -3,171 +3,560 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Akhada — Indian Voice Gym Spotter &amp; Desi Nutrition Logger</title>
-  <meta name="description" content="Log workouts and desi meals by voice in 10 Indian languages, get calibrated readiness decisions, rest timers, and spoken coaching." />
+  <title>Akhada — Indian Gym Spotter, Camera Form Check &amp; Desi Diet Coach</title>
+  <meta name="description" content="Personal gym & home workout companion with camera pose joint tracking, Hinglish buddy, personalized desi diet plans, Spotify playlists, and 10 Indian languages powered by Sarvam AI." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand-group">
+  <!-- Sticky Top Navigation Bar -->
+  <header class="navbar">
+    <div class="nav-brand">
       <div class="brand-mark" aria-hidden="true">अ</div>
       <div>
-        <h1 class="brand-title">Akhada</h1>
-        <p class="brand-sub">Multilingual Gym Spotter &amp; Desi Diet Logger</p>
+        <span class="brand-title">AKHADA</span>
+        <span class="brand-tag">HIT THE GYM</span>
       </div>
     </div>
 
-    <div class="topbar-controls">
-      <span class="badge badge-track">Resolution 02 · Hit the Gym</span>
-      <span id="modeBadge" class="badge badge-demo" role="status">Checking status…</span>
-      <label class="lang-control" for="languageSelect">
-        <span class="sr-only">Choose coaching language</span>
-        <select id="languageSelect" aria-label="Coaching language">
-          <option value="hi-IN">हिन्दी (Hindi)</option>
-        </select>
-      </label>
+    <nav class="nav-links" aria-label="Main navigation">
+      <button type="button" class="nav-btn active" data-view="dashboard">Dashboard</button>
+      <button type="button" class="nav-btn" data-view="formcheck">Form Check</button>
+      <button type="button" class="nav-btn" data-view="plan">Fit &amp; Diet Plan</button>
+      <button type="button" class="nav-btn" data-view="buddy">Hinglish Buddy</button>
+      <button type="button" class="nav-btn" data-view="music">Music &amp; Spotify</button>
+      <button type="button" class="nav-btn" data-view="profile">Profile</button>
+    </nav>
+
+    <div class="nav-right">
+      <span id="modeBadge" class="status-pill status-checking" role="status">Connecting…</span>
+      <select id="languageSelect" class="nav-select" aria-label="Coaching language">
+        <option value="hi-IN">हिन्दी (Hindi)</option>
+      </select>
+      <button type="button" id="authNavBtn" class="btn-auth">Sign In</button>
     </div>
   </header>
 
-  <main class="dashboard">
-    <!-- Left Column: Voice & Text Logger + Coach Output -->
-    <section class="panel logger-panel" aria-labelledby="loggerHeading">
-      <div class="panel-header">
+  <main class="container">
+    <!-- ========== VIEW 1: DASHBOARD ========== -->
+    <section id="view-dashboard" class="view active" aria-label="Dashboard">
+      <div class="hero-card">
         <div>
-          <h2 id="loggerHeading">Log Set or Desi Meal</h2>
-          <p class="muted">Speak hands-free between sets or type in Hinglish / regional language.</p>
+          <p class="eyebrow">SARVAM YEAR-END HACKATHON · RESOLUTION 02</p>
+          <h1 id="heroGreeting">Ready to train, Champion?</h1>
+          <p id="heroSub" class="hero-sub">Log sets in 10 Indian languages, check your form live with camera joint tracking, and stay consistent with your Hinglish buddy.</p>
+          <div class="hero-actions">
+            <button type="button" class="btn btn-primary" data-goto="formcheck">Start Form Check Cam</button>
+            <button type="button" class="btn btn-outline" data-goto="plan">Build My Fit &amp; Diet Plan</button>
+            <button type="button" class="btn btn-ghost" data-goto="buddy">Talk to Buddy</button>
+          </div>
         </div>
-        <span class="chip">Saaras STT · Sarvam 105B</span>
+        <div class="hero-mode-card">
+          <span class="mini-label">ACTIVE TRAINING MODE</span>
+          <div class="segmented" role="group" aria-label="Training mode">
+            <button type="button" class="seg-btn active" data-mode="gym">Gym</button>
+            <button type="button" class="seg-btn" data-mode="home">Home</button>
+          </div>
+          <div id="heroStatsMini" class="hero-mini-stats">
+            <div><strong id="miniAge">—</strong><span>Age</span></div>
+            <div><strong id="miniBmi">—</strong><span>BMI</span></div>
+            <div><strong id="miniGoal">Muscle</strong><span>Goal</span></div>
+          </div>
+        </div>
       </div>
 
-      <form id="logForm" class="log-form">
-        <label class="sr-only" for="logInput">Workout or meal details</label>
-        <textarea
-          id="logInput"
-          rows="4"
-          placeholder="Example: Aaj 3 set 12kg dumbbell curl kiye aur lunch mein 2 roti, dal, paneer bhurji khaya. Left shoulder thoda tight hai."
-          required
-        ></textarea>
+      <!-- KPI Strip -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="mini-label">DAILY CALORIES</span>
+          <strong id="kpiCalories" class="kpi-val">—</strong>
+          <span class="kpi-sub">kcal target</span>
+        </div>
+        <div class="kpi-card">
+          <span class="mini-label">PROTEIN TARGET</span>
+          <strong id="kpiProtein" class="kpi-val accent-volt">—</strong>
+          <span class="kpi-sub">grams / day</span>
+        </div>
+        <div class="kpi-card">
+          <span class="mini-label">WORKOUT LOGS</span>
+          <strong id="kpiLogs" class="kpi-val">0</strong>
+          <span class="kpi-sub">saved locally</span>
+        </div>
+        <div class="kpi-card">
+          <span class="mini-label">CAMERA SETS</span>
+          <strong id="kpiSets" class="kpi-val accent-ember">0</strong>
+          <span class="kpi-sub">form analyzed</span>
+        </div>
+      </div>
 
-        <div class="sample-prompts" role="group" aria-label="Quick sample logs">
-          <button type="button" class="pill-btn" data-sample="workout">💪 Push Day + Shoulder Tight</button>
-          <button type="button" class="pill-btn" data-sample="diet">🍛 Desi Veg Protein Meal</button>
-          <button type="button" class="pill-btn" data-sample="fresh">🔥 High Energy Leg Day</button>
+      <!-- Main 2-Column Workspace -->
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Quick Voice &amp; Desi Meal Logger</h2>
+              <p class="muted">Speak between sets or log dal, roti, poha, paneer in your mother tongue.</p>
+            </div>
+            <span class="chip">Saaras · 105B · Bulbul</span>
+          </div>
+
+          <form id="logForm" class="stack">
+            <label class="sr-only" for="logInput">Workout or meal log</label>
+            <textarea id="logInput" rows="3" placeholder="e.g. Aaj 3x10 curls 12kg kiye aur lunch mein 2 roti, dal, paneer bhurji khaya. Left shoulder thoda tight hai." required></textarea>
+
+            <div class="chip-row">
+              <button type="button" class="quick-pill" data-sample="workout">Push Day + Tight Shoulder</button>
+              <button type="button" class="quick-pill" data-sample="diet">Desi Veg Protein Meal</button>
+              <button type="button" class="quick-pill" data-sample="fresh">High Energy Leg Day</button>
+            </div>
+
+            <div class="btn-row">
+              <button type="button" id="micBtn" class="btn btn-secondary" aria-pressed="false">
+                <span class="mic-dot" aria-hidden="true"></span>
+                <span id="micLabel">Speak Log (Saaras)</span>
+              </button>
+              <button type="submit" id="submitBtn" class="btn btn-primary">Analyze &amp; Coach</button>
+            </div>
+            <p id="statusText" class="status-line" role="status" aria-live="polite"></p>
+          </form>
+
+          <article id="coachCard" class="result-box hidden">
+            <div class="card-head tight">
+              <h3>Coach Cue</h3>
+              <span id="coachMeta" class="chip">Sarvam 105B</span>
+            </div>
+            <p id="coachReply" class="coach-reply"></p>
+            <div class="btn-row space-between">
+              <button type="button" id="listenBtn" class="btn btn-secondary btn-sm">Play Audio (Bulbul)</button>
+              <div class="inline-group">
+                <select id="translateSelect" class="nav-select compact" aria-label="Target translation language"></select>
+                <button type="button" id="translateBtn" class="btn btn-secondary btn-sm">Translate (Mayura)</button>
+              </div>
+            </div>
+            <audio id="ttsAudio" controls class="audio-player hidden"></audio>
+            <div id="translationBox" class="sub-box hidden">
+              <strong id="translationLabel">Translation</strong>
+              <p id="translationText"></p>
+            </div>
+          </article>
         </div>
 
-        <div class="form-actions">
-          <button type="button" id="micBtn" class="btn btn-secondary" aria-pressed="false">
-            <span id="micDot" class="mic-dot" aria-hidden="true"></span>
-            <span id="micLabel">Speak Log (Saaras)</span>
-          </button>
-          <button type="submit" id="submitBtn" class="btn btn-primary">Get Coaching &amp; Readiness</button>
-        </div>
-        <p id="statusText" class="status-line" role="status" aria-live="polite"></p>
-      </form>
+        <div class="stack-lg">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Readiness Meter</h2>
+                <p class="muted">Calibrated decision probabilities</p>
+              </div>
+              <span class="chip">Sarvam Prism</span>
+            </div>
+            <div id="readinessRecommendation" class="callout">Log a set or finish a camera rep check to score today's recovery.</div>
+            <div id="probabilityBars" class="prob-list">
+              <div class="prob-row" data-key="push_heavier">
+                <div class="prob-meta"><span>Push Heavier</span><span class="mono prob-val">—</span></div>
+                <div class="prob-track"><div class="prob-fill fill-push" style="width:0%"></div></div>
+              </div>
+              <div class="prob-row" data-key="maintain">
+                <div class="prob-meta"><span>Maintain Load</span><span class="mono prob-val">—</span></div>
+                <div class="prob-track"><div class="prob-fill fill-maintain" style="width:0%"></div></div>
+              </div>
+              <div class="prob-row" data-key="deload">
+                <div class="prob-meta"><span>Deload / Lighter</span><span class="mono prob-val">—</span></div>
+                <div class="prob-track"><div class="prob-fill fill-deload" style="width:0%"></div></div>
+              </div>
+              <div class="prob-row" data-key="rest_day">
+                <div class="prob-meta"><span>Rest Day</span><span class="mono prob-val">—</span></div>
+                <div class="prob-track"><div class="prob-fill fill-rest" style="width:0%"></div></div>
+              </div>
+            </div>
+            <div id="injuryAlert" class="alert hidden" role="alert"></div>
+          </div>
 
-      <article id="coachCard" class="coach-card hidden" aria-labelledby="coachHeading">
-        <div class="coach-card-header">
-          <h3 id="coachHeading">Coach Cue</h3>
-          <span id="coachMeta" class="chip">Sarvam 105B</span>
-        </div>
-        <p id="coachReply" class="coach-reply"></p>
+          <div class="card timer-card">
+            <div class="card-head tight">
+              <h2>Rest Timer</h2>
+              <div class="chip-row tight">
+                <button type="button" class="quick-pill timer-preset" data-seconds="60">60s</button>
+                <button type="button" class="quick-pill timer-preset active" data-seconds="90">90s</button>
+                <button type="button" class="quick-pill timer-preset" data-seconds="120">120s</button>
+              </div>
+            </div>
+            <div class="timer-display mono" id="timerDisplay">01:30</div>
+            <div class="btn-row center">
+              <button type="button" id="timerToggleBtn" class="btn btn-primary btn-sm">Start</button>
+              <button type="button" id="timerResetBtn" class="btn btn-secondary btn-sm">Reset</button>
+            </div>
+          </div>
 
-        <div class="coach-actions">
-          <button type="button" id="listenBtn" class="btn btn-secondary btn-sm">🔊 Listen (Bulbul)</button>
-          <div class="translate-group">
-            <label class="sr-only" for="translateSelect">Translate reply to language</label>
-            <select id="translateSelect" aria-label="Target language for translation"></select>
-            <button type="button" id="translateBtn" class="btn btn-secondary btn-sm">Translate (Mayura)</button>
+          <div class="card">
+            <div class="card-head tight">
+              <h2>Recent Habit Log</h2>
+              <span id="streakCount" class="chip">0 logs</span>
+            </div>
+            <ul id="sessionLogList" class="session-list">
+              <li class="muted empty">No logs yet today. Start your first set!</li>
+            </ul>
           </div>
         </div>
-
-        <audio id="ttsAudio" controls class="tts-audio hidden"></audio>
-
-        <div id="translationBox" class="translation-box hidden">
-          <div class="translation-header">
-            <strong id="translationLabel">Translation</strong>
-            <span class="chip">Mayura</span>
-          </div>
-          <p id="translationText"></p>
-        </div>
-      </article>
+      </div>
     </section>
 
-    <!-- Right Column: Prism Readiness + Rest Timer + Habit Streak -->
-    <div class="side-stack">
-      <section class="panel" aria-labelledby="readinessHeading">
-        <div class="panel-header">
-          <div>
-            <h2 id="readinessHeading">Readiness Meter</h2>
-            <p class="muted">Calibrated decision probabilities</p>
+    <!-- ========== VIEW 2: LIVE CAMERA FORM CHECK ========== -->
+    <section id="view-formcheck" class="view" aria-label="Camera Form Check">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">REAL-TIME BIOMECHANICS · MEDIAPIPE POSE + SARVAM 105B &amp; PRISM</p>
+          <h1>Camera Form Check &amp; Joint Tracker</h1>
+          <p class="muted">Tracks live joint coordinates &amp; angles, counts reps, and tells you after your set what went wrong and what injury could happen.</p>
+        </div>
+        <div class="segmented" role="group" aria-label="Exercise location">
+          <button type="button" class="seg-btn active" data-form-mode="gym">Gym Exercises</button>
+          <button type="button" class="seg-btn" data-form-mode="home">Home Exercises</button>
+        </div>
+      </div>
+
+      <div class="exercise-strip" id="exerciseStrip" role="group" aria-label="Pick exercise"></div>
+
+      <div class="grid-formcheck">
+        <div class="card camera-card">
+          <div class="camera-stage">
+            <video id="poseVideo" playsinline autoplay muted></video>
+            <canvas id="poseCanvas" width="640" height="480"></canvas>
+            <div id="poseOverlayHint" class="camera-hint">
+              <h3>Ready to check your <span id="activeExerciseTitle">Squats</span></h3>
+              <p>Click <strong>Start Camera</strong> to track live joint coordinates, or click <strong>Simulate Demo Set</strong> to preview the skeleton &amp; injury analysis without a webcam.</p>
+            </div>
+            <div class="hud-top">
+              <span id="formLiveBadge" class="hud-pill hud-neutral">IDLE</span>
+              <span class="hud-pill hud-reps mono">REPS: <strong id="repCount">0</strong></span>
+              <span class="hud-pill mono">TIME: <strong id="setTimer">0s</strong></span>
+            </div>
           </div>
-          <span class="chip">Sarvam Prism</span>
+
+          <div class="btn-row space-between camera-controls">
+            <div class="btn-row">
+              <button type="button" id="startCamBtn" class="btn btn-primary">Start Camera</button>
+              <button type="button" id="stopCamBtn" class="btn btn-secondary hidden">Stop Camera</button>
+              <button type="button" id="simSetBtn" class="btn btn-outline">Simulate Demo Set</button>
+            </div>
+            <button type="button" id="finishSetBtn" class="btn btn-volt">Finish Set &amp; Analyze</button>
+          </div>
+          <p id="camStatus" class="status-line" role="status"></p>
         </div>
 
-        <div id="readinessRecommendation" class="readiness-callout">
-          Log a workout or recovery check-in to score today's session.
+        <div class="stack-lg">
+          <div class="card">
+            <div class="card-head tight">
+              <h2>Live Joint Coordinates</h2>
+              <span class="chip mono">x, y &amp; angle°</span>
+            </div>
+            <div id="jointReadout" class="joint-grid mono">
+              <div class="joint-item"><span>Shoulder</span><strong>—</strong></div>
+              <div class="joint-item"><span>Elbow</span><strong>—</strong></div>
+              <div class="joint-item"><span>Hip</span><strong>—</strong></div>
+              <div class="joint-item"><span>Knee</span><strong>—</strong></div>
+              <div class="joint-item"><span>Ankle</span><strong>—</strong></div>
+              <div class="joint-item"><span>Torso Tilt</span><strong>—</strong></div>
+            </div>
+            <div class="sub-box">
+              <span class="mini-label">LIVE FORM ALERTS THIS SET</span>
+              <ul id="mistakeList" class="mistake-list">
+                <li class="muted">No form issues flagged yet.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div id="formAnalysisCard" class="card analysis-card hidden">
+            <div class="card-head tight">
+              <h2>Post-Set Analysis (Hinglish)</h2>
+              <span class="chip">Sarvam 105B + Prism</span>
+            </div>
+            <p id="formAnalysisText" class="coach-reply"></p>
+            <div id="formInjuryBox" class="alert hidden"></div>
+            <div class="btn-row" style="margin-top:0.75rem;">
+              <button type="button" id="formSpeakBtn" class="btn btn-secondary btn-sm">Hear Buddy Explain (Bulbul)</button>
+            </div>
+            <audio id="formAudio" controls class="audio-player hidden"></audio>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== VIEW 3: FIT & DIET PLAN ========== -->
+    <section id="view-plan" class="view" aria-label="Personalized Fit and Diet Plan">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">BUILT FROM YOUR PROFILE · DOB · HEIGHT · WEIGHT · GOAL</p>
+          <h1>Your Fit &amp; Desi Diet Plan</h1>
+          <p id="planProfileSummary" class="muted">Complete your Profile for exact calories, protein, and exercises.</p>
+        </div>
+        <div class="btn-row">
+          <select id="planTranslateSelect" class="nav-select compact" aria-label="Translate plan language"></select>
+          <button type="button" id="translatePlanBtn" class="btn btn-secondary btn-sm">Translate</button>
+          <button type="button" id="generatePlanBtn" class="btn btn-primary">Generate My Plan</button>
+        </div>
+      </div>
+
+      <div id="planOverviewBanner" class="callout hidden"></div>
+
+      <div class="plan-metrics">
+        <div class="kpi-card">
+          <span class="mini-label">DAILY CALORIES</span>
+          <strong id="planCalories" class="kpi-val">—</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="mini-label">DAILY PROTEIN</span>
+          <strong id="planProtein" class="kpi-val accent-volt">—</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="mini-label">MODE</span>
+          <strong id="planMode" class="kpi-val accent-ember">Gym</strong>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head tight">
+            <h2>Weekly Workout Split</h2>
+            <span class="chip">Sarvam 105B</span>
+          </div>
+          <div id="workoutSplitList" class="split-list">
+            <p class="muted">Click <strong>Generate My Plan</strong> to build your tailored workout split.</p>
+          </div>
         </div>
 
-        <div id="probabilityBars" class="prob-list" aria-label="Readiness option probabilities">
-          <div class="prob-row" data-key="push_heavier">
-            <div class="prob-meta"><span>Push Heavier</span><span class="prob-val">—</span></div>
-            <div class="prob-track"><div class="prob-fill fill-push" style="width:0%"></div></div>
+        <div class="card">
+          <div class="card-head tight">
+            <h2>Desi Indian Diet Plan</h2>
+            <span class="chip">Home-Friendly</span>
           </div>
-          <div class="prob-row" data-key="maintain">
-            <div class="prob-meta"><span>Maintain Load</span><span class="prob-val">—</span></div>
-            <div class="prob-track"><div class="prob-fill fill-maintain" style="width:0%"></div></div>
+          <div id="dietPlanList" class="split-list">
+            <p class="muted">Click <strong>Generate My Plan</strong> to get high-protein Indian meals matching your diet type.</p>
           </div>
-          <div class="prob-row" data-key="deload">
-            <div class="prob-meta"><span>Deload / Lighter</span><span class="prob-val">—</span></div>
-            <div class="prob-track"><div class="prob-fill fill-deload" style="width:0%"></div></div>
-          </div>
-          <div class="prob-row" data-key="rest_day">
-            <div class="prob-meta"><span>Rest Day</span><span class="prob-val">—</span></div>
-            <div class="prob-track"><div class="prob-fill fill-rest" style="width:0%"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== VIEW 4: HINGLISH BUDDY ========== -->
+    <section id="view-buddy" class="view" aria-label="Hinglish Workout Buddy">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">YOUR MOTIVATING GYM BRO · ALWAYS IN HINGLISH</p>
+          <h1>Akhada Buddy</h1>
+          <p class="muted">Feeling tired? Tempted to skip? Talk by voice or text and hear your buddy hype you up.</p>
+        </div>
+        <span class="chip">Saaras + Sarvam 105B + Bulbul</span>
+      </div>
+
+      <div class="card buddy-shell">
+        <div id="buddyMessages" class="chat-feed" aria-live="polite">
+          <div class="bubble bubble-buddy">
+            <strong>Akhada Buddy</strong>
+            <p>Arre bhai! Aaj kya scene hai — heavy push, legs, ya bas 15 min home workout? Bata, saath mein phodte hain! 💪</p>
           </div>
         </div>
 
-        <div id="injuryAlert" class="injury-alert hidden" role="alert"></div>
-      </section>
+        <div class="chip-row" style="margin-bottom:0.75rem;">
+          <button type="button" class="quick-pill buddy-chip" data-msg="Bhai aaj gym jaane ka mann nahi kar raha, lazy lag raha hai.">Feeling lazy today</button>
+          <button type="button" class="quick-pill buddy-chip" data-msg="Bench press karte time shoulder thoda tight lag raha hai, kya karu?">Tight shoulder fix</button>
+          <button type="button" class="quick-pill buddy-chip" data-msg="Vegetarian hoon, sasta aur easy desi protein options bata.">Budget veg protein</button>
+          <button type="button" class="quick-pill buddy-chip" data-msg="Aaj PR try karne wala hoon squats mein, hype up kar de!">Hype me for a PR!</button>
+        </div>
 
-      <section class="panel timer-panel" aria-labelledby="timerHeading">
-        <div class="panel-header">
-          <h2 id="timerHeading">Rest Timer</h2>
-          <span class="chip">Between Sets</span>
-        </div>
-        <div class="timer-display" id="timerDisplay" aria-live="off">01:30</div>
-        <div class="timer-presets">
-          <button type="button" class="pill-btn timer-preset" data-seconds="60">60s</button>
-          <button type="button" class="pill-btn timer-preset active" data-seconds="90">90s</button>
-          <button type="button" class="pill-btn timer-preset" data-seconds="120">120s</button>
-        </div>
-        <div class="form-actions">
-          <button type="button" id="timerToggleBtn" class="btn btn-primary btn-sm">Start</button>
-          <button type="button" id="timerResetBtn" class="btn btn-secondary btn-sm">Reset</button>
-        </div>
-      </section>
+        <form id="buddyForm" class="buddy-input-row">
+          <button type="button" id="buddyMicBtn" class="btn btn-secondary" aria-label="Speak to buddy">🎤</button>
+          <input id="buddyInput" type="text" placeholder="Type in Hinglish… e.g. Bhai aaj back day hai, kya start karu?" required />
+          <button type="submit" id="buddySendBtn" class="btn btn-primary">Send</button>
+        </form>
+        <audio id="buddyAudio" controls class="audio-player hidden"></audio>
+      </div>
+    </section>
 
-      <section class="panel" aria-labelledby="streakHeading">
-        <div class="panel-header">
-          <div>
-            <h2 id="streakHeading">Habit Streak</h2>
-            <p class="muted">Saved locally on this device</p>
+    <!-- ========== VIEW 5: MUSIC & SPOTIFY ========== -->
+    <section id="view-music" class="view" aria-label="Workout Music and Spotify">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">AUTO-MATCHED TO YOUR WORKOUT INTENSITY</p>
+          <h1>Workout Music &amp; Spotify</h1>
+          <p class="muted">Switch mood to auto-play matching workout beats, or paste/upload your own Spotify playlist so you never leave Akhada mid-set.</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head tight">
+            <h2>1. Workout Auto-Play Moods</h2>
+            <button type="button" id="beatToggleBtn" class="btn btn-secondary btn-sm">Play Built-in Beat</button>
           </div>
-          <span id="streakCount" class="badge badge-streak">0 logs</span>
+          <p class="muted">Pick your workout phase — the embedded player switches automatically.</p>
+          <div class="mood-grid">
+            <button type="button" class="mood-card active" data-playlist="37i9dQZF1DX76Wlfdnj7AP" data-bpm="142" data-label="Heavy Lift / Beast Mode">
+              <strong>Heavy Lift</strong>
+              <span>High energy · 142 BPM</span>
+            </button>
+            <button type="button" class="mood-card" data-playlist="37i9dQZF1DX32NsLKyzScr" data-bpm="155" data-label="HIIT & Cardio Burn">
+              <strong>HIIT / Cardio</strong>
+              <span>Fast tempo · 155 BPM</span>
+            </button>
+            <button type="button" class="mood-card" data-playlist="37i9dQZF1DX0XUsuxWHRQd" data-bpm="120" data-label="Warm-up & Mobility">
+              <strong>Warm-up</strong>
+              <span>Groove build · 120 BPM</span>
+            </button>
+            <button type="button" class="mood-card" data-playlist="37i9dQZF1DWU0ScTcjJBdj" data-bpm="82" data-label="Stretch & Cooldown">
+              <strong>Cooldown</strong>
+              <span>Calm recovery · 82 BPM</span>
+            </button>
+          </div>
+
+          <div class="sub-box" style="margin-top:1rem;">
+            <span class="mini-label">2. UPLOAD / CONNECT YOUR SPOTIFY PLAYLIST</span>
+            <form id="spotifyForm" class="stack" style="margin-top:0.5rem;">
+              <input id="spotifyUrlInput" type="text" placeholder="Paste Spotify link (https://open.spotify.com/playlist/...)" />
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm">Load My Playlist</button>
+                <label class="btn btn-secondary btn-sm file-label">
+                  Upload .txt/.csv Tracklist
+                  <input id="playlistFileInput" type="file" accept=".txt,.csv" hidden />
+                </label>
+              </div>
+            </form>
+            <div id="savedPlaylists" class="chip-row" style="margin-top:0.65rem;"></div>
+          </div>
         </div>
-        <ul id="sessionLogList" class="session-list">
-          <li class="muted empty-item">No logs yet today. Hit your first set!</li>
-        </ul>
-      </section>
-    </div>
+
+        <div class="card">
+          <div class="card-head tight">
+            <h2 id="nowPlayingTitle">Now Playing: Heavy Lift / Beast Mode</h2>
+            <span class="chip">Spotify Embed</span>
+          </div>
+          <iframe
+            id="spotifyEmbed"
+            title="Spotify workout playlist player"
+            src="https://open.spotify.com/embed/playlist/37i9dQZF1DX76Wlfdnj7AP?utm_source=generator&theme=0"
+            width="100%"
+            height="380"
+            frameborder="0"
+            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+            loading="lazy"
+            style="border-radius:12px;"
+          ></iframe>
+          <div id="uploadedTrackBox" class="sub-box hidden" style="margin-top:0.85rem;">
+            <span class="mini-label">UPLOADED TRACK LIST</span>
+            <ul id="uploadedTrackList" class="mistake-list"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== VIEW 6: PROFILE & BODY STATS ========== -->
+    <section id="view-profile" class="view" aria-label="Profile Settings">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">PERSONALIZE EVERYTHING</p>
+          <h1>Athlete Profile</h1>
+          <p class="muted">We use your DOB, weight, height, goal, and diet preference to generate your custom workout &amp; desi diet plan.</p>
+        </div>
+      </div>
+
+      <form id="profileForm" class="card profile-grid">
+        <label class="field">
+          <span>Full Name</span>
+          <input id="profName" type="text" placeholder="e.g. Chetan Sonawane" required />
+        </label>
+        <label class="field">
+          <span>Email</span>
+          <input id="profEmail" type="email" placeholder="you@example.com" required />
+        </label>
+        <label class="field">
+          <span>Date of Birth</span>
+          <input id="profDob" type="date" required />
+        </label>
+        <label class="field">
+          <span>Weight (kg)</span>
+          <input id="profWeight" type="number" min="25" max="250" step="0.5" placeholder="70" required />
+        </label>
+        <label class="field">
+          <span>Height (cm)</span>
+          <input id="profHeight" type="number" min="100" max="240" placeholder="174" required />
+        </label>
+        <label class="field">
+          <span>Fitness Goal</span>
+          <select id="profGoal">
+            <option value="muscle_gain">Build Muscle</option>
+            <option value="fat_loss">Lose Fat</option>
+            <option value="strength">Gain Strength</option>
+            <option value="stay_fit">Stay Fit &amp; Active</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Preferred Workout Place</span>
+          <select id="profMode">
+            <option value="gym">Gym Workout (equipment)</option>
+            <option value="home">Home Workout (minimal/bodyweight)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Diet Preference</span>
+          <select id="profDiet">
+            <option value="veg">Vegetarian</option>
+            <option value="egg">Eggetarian</option>
+            <option value="non_veg">Non-Vegetarian</option>
+          </select>
+        </label>
+
+        <div class="profile-summary full-span">
+          <div><span class="mini-label">AUTO AGE</span><strong id="calcAge">—</strong></div>
+          <div><span class="mini-label">AUTO BMI</span><strong id="calcBmi">—</strong></div>
+          <div><span class="mini-label">EST. CALORIES</span><strong id="calcCals">—</strong></div>
+          <div><span class="mini-label">EST. PROTEIN</span><strong id="calcProt">—</strong></div>
+        </div>
+
+        <div class="btn-row full-span">
+          <button type="submit" class="btn btn-primary">Save Profile &amp; Generate Plan</button>
+          <button type="button" id="logoutBtn" class="btn btn-secondary">Sign Out</button>
+        </div>
+        <p id="profileStatus" class="status-line full-span" role="status"></p>
+      </form>
+    </section>
   </main>
 
+  <!-- Sign-In / Sign-Up Modal -->
+  <dialog id="authDialog" class="auth-dialog" aria-labelledby="authTitle">
+    <form id="authForm" class="auth-card">
+      <div class="card-head tight">
+        <div>
+          <span class="brand-tag">WELCOME TO AKHADA</span>
+          <h2 id="authTitle">Sign In to Your Training Space</h2>
+        </div>
+        <button type="button" id="closeAuthBtn" class="btn-close" aria-label="Close sign in">✕</button>
+      </div>
+      <div class="segmented" style="margin-bottom:1rem;">
+        <button type="button" class="seg-btn active" data-auth-tab="signin">Sign In</button>
+        <button type="button" class="seg-btn" data-auth-tab="signup">Create Account</button>
+      </div>
+      <label class="field" id="authNameWrap" style="display:none;">
+        <span>Your Name</span>
+        <input id="authName" type="text" placeholder="Chetan Sonawane" />
+      </label>
+      <label class="field">
+        <span>Email</span>
+        <input id="authEmail" type="email" placeholder="you@example.com" required />
+      </label>
+      <label class="field">
+        <span>Password</span>
+        <input id="authPassword" type="password" placeholder="••••••••" minlength="4" required />
+      </label>
+      <div class="btn-row" style="margin-top:0.5rem;">
+        <button type="submit" class="btn btn-primary" style="flex:1;">Continue to Profile</button>
+      </div>
+      <p class="muted" style="font-size:0.76rem;text-align:center;margin:0.4rem 0 0;">Stored locally in your browser for instant hackathon demo access.</p>
+    </form>
+  </dialog>
+
   <footer class="footer">
-    <p>
-      <strong>Akhada</strong> · Built for the Sarvam Year-End Hackathon (Track: Hit the Gym) ·
-      5 Sarvam APIs: Saaras · Sarvam 105B · Sarvam Prism · Bulbul · Mayura ·
-      10 Indian Languages
-    </p>
+    <strong>AKHADA</strong> · Resolution 02: Hit the Gym · Powered by 5 Sarvam AI APIs (Saaras · Sarvam 105B · Sarvam Prism · Bulbul · Mayura) · 10 Indian Languages
   </footer>
 
   <script type="module" src="/app.js"></script>
