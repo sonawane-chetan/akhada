@@ -111,7 +111,7 @@ function serveStaticFile(reqPath, res) {
     const ext = path.extname(resolved).toLowerCase();
     res.writeHead(200, {
       'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-      'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600'
+      'Cache-Control': ['.html', '.css', '.js'].includes(ext) ? 'no-cache, must-revalidate' : 'public, max-age=3600'
     });
     fs.createReadStream(resolved).pipe(res);
   });
