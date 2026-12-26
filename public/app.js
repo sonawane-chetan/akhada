@@ -1,10 +1,11 @@
 import {
   EXERCISES,
+  getExerciseConfig,
   drawSkeleton,
   evaluateLandmarks,
   buildSimulatedFrame,
   loadMediaPipePose
-} from './pose.js';
+} from './pose.js?v=6';
 
 const KEYS = {
   logs: 'akhada_logs_v2',
@@ -656,6 +657,7 @@ function renderExercises() {
     b.addEventListener('click', () => {
       state.selectedExercise = item.id;
       el('activeExerciseTitle').textContent = item.id;
+      if (state.simRunning || state.poseRunning) resetSetCounters();
       renderExercises();
     });
     strip.appendChild(b);
@@ -701,16 +703,31 @@ function updateJointHUD(evalResult) {
     badge.className = 'hud-pill hud-good';
   }
 
-  // Simple rep counter based on primary exercise joint
-  const primary = state.selectedExercise.toLowerCase().includes('curl') || state.selectedExercise.toLowerCase().includes('push')
-    ? evalResult.angles.elbow
-    : evalResult.angles.knee;
-  if (primary < 110 && state.repStage === 'up') {
-    state.repStage = 'down';
-  } else if (primary > 152 && state.repStage === 'down') {
-    state.repStage = 'up';
-    state.repCount += 1;
-    el('repCount').textContent = state.repCount;
+  // Per-exercise rep counter (supports normal flexion, inverted overhead/abduction, and hold timers)
+  const cfg = getExerciseConfig(state.selectedExercise);
+  if (cfg.repMetric === 'hold') {
+    if (state.setStartTime) {
+      el('repCount').textContent = `${Math.floor((Date.now() - state.setStartTime) / 1000)}s`;
+    }
+  } else {
+    const primary = evalResult.primaryAngle;
+    if (!cfg.invertRep) {
+      if (primary <= cfg.downAngle && state.repStage === 'up') {
+        state.repStage = 'down';
+      } else if (primary >= cfg.upAngle && state.repStage === 'down') {
+        state.repStage = 'up';
+        state.repCount += 1;
+        el('repCount').textContent = state.repCount;
+      }
+    } else {
+      if (primary >= cfg.upAngle && state.repStage === 'up') {
+        state.repStage = 'down';
+      } else if (primary <= cfg.downAngle && state.repStage === 'down') {
+        state.repStage = 'up';
+        state.repCount += 1;
+        el('repCount').textContent = state.repCount;
+      }
+    }
   }
 }
 
@@ -793,7 +810,8 @@ el('startCamBtn').addEventListener('click', async () => {
       if (results.landmarks && results.landmarks[0]) {
         const lm = results.landmarks[0].map((p) => ({ ...p, x: 1 - p.x })); // mirror to match video
         const evalRes = evaluateLandmarks(lm, state.selectedExercise);
-        drawSkeleton(ctx, lm, canvas.width, canvas.height, evalRes.issues.length ? '#ef4444' : '#c8ff3e');
+        const angleBadge = `${evalRes.repMetric.toUpperCase()} ${evalRes.primaryAngle}°`;
+        drawSkeleton(ctx, lm, canvas.width, canvas.height, evalRes.issues.length ? '#ef4444' : '#c8ff3e', angleBadge);
         updateJointHUD(evalRes);
       }
       state.rafId = requestAnimationFrame(loop);
@@ -834,7 +852,8 @@ el('simSetBtn').addEventListener('click', () => {
 
     const lm = buildSimulatedFrame((now - t0) / 1000, state.selectedExercise);
     const evalRes = evaluateLandmarks(lm, state.selectedExercise);
-    drawSkeleton(ctx, lm, canvas.width, canvas.height, evalRes.issues.length ? '#ef4444' : '#c8ff3e');
+    const angleBadge = `${evalRes.repMetric.toUpperCase()} ${evalRes.primaryAngle}°`;
+    drawSkeleton(ctx, lm, canvas.width, canvas.height, evalRes.issues.length ? '#ef4444' : '#c8ff3e', angleBadge);
     updateJointHUD(evalRes);
     state.rafId = requestAnimationFrame(simLoop);
   };
