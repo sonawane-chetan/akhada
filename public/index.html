@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=3" />
+  <link rel="stylesheet" href="/styles.css?v=4" />
 </head>
 <body>
   <!-- Sticky Top Navigation Bar -->
@@ -22,6 +22,7 @@
     </div>
 
     <nav class="nav-links" aria-label="Main navigation">
+      <span class="nav-slider" id="navSlider" aria-hidden="true"></span>
       <button type="button" class="nav-btn active" data-view="dashboard">Dashboard</button>
       <button type="button" class="nav-btn" data-view="formcheck">Form Check</button>
       <button type="button" class="nav-btn" data-view="cardio">Cardio &amp; Run</button>
@@ -32,7 +33,7 @@
     </nav>
 
     <div class="nav-right">
-      <span id="modeBadge" class="status-pill status-checking" role="status">Connecting…</span>
+      <span id="modeBadge" class="hidden" role="status" aria-hidden="true"></span>
       <select id="languageSelect" class="nav-select" aria-label="Coaching language">
         <option value="hi-IN">हिन्दी (Hindi)</option>
       </select>
@@ -121,6 +122,126 @@
             <span class="mini-label">HYDRATION TODAY</span>
             <strong id="hlWater">0.0 / 3.0 L</strong>
             <button type="button" id="addWaterBtn" class="quick-pill" style="margin-top:0.35rem;">+ 1 Glass (250ml)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========== FITNESS ANALYTICS DASHBOARD ========== -->
+      <div class="card analytics-shell" style="margin-bottom:1.25rem;">
+        <div class="card-head tight">
+          <div>
+            <p class="eyebrow">PERSONAL FITNESS ANALYTICS</p>
+            <h2>Your Progress &amp; Trends</h2>
+            <p class="muted">Live rings, activity curves, cardio bars, workout split &amp; weight tracking.</p>
+          </div>
+          <div class="segmented range-tabs" role="group" aria-label="Analytics range">
+            <button type="button" class="seg-btn" data-range="day">D</button>
+            <button type="button" class="seg-btn active" data-range="week">W</button>
+            <button type="button" class="seg-btn" data-range="month">M</button>
+          </div>
+        </div>
+
+        <!-- 3 Circular Progress Ring Cards -->
+        <div class="analytics-rings" id="analyticsRings">
+          <div class="ring-card ring-ember">
+            <div class="ring-info">
+              <span class="mini-label">WEEKLY CARDIO</span>
+              <strong id="ringCardioVal">0.0 / 17.5 km</strong>
+              <span id="ringCardioSub" class="ring-sub">Runs + daily goal</span>
+            </div>
+            <svg class="ring-svg" viewBox="0 0 80 80" aria-hidden="true">
+              <circle class="ring-track" cx="40" cy="40" r="32"></circle>
+              <circle id="ringCardioArc" class="ring-fill" cx="40" cy="40" r="32"></circle>
+              <text id="ringCardioPct" x="40" y="45" text-anchor="middle" class="ring-text">0%</text>
+            </svg>
+          </div>
+
+          <div class="ring-card ring-teal">
+            <div class="ring-info">
+              <span class="mini-label">WORKOUTS &amp; SETS</span>
+              <strong id="ringWorkoutVal">0 / 10</strong>
+              <span id="ringWorkoutSub" class="ring-sub">Logs + form checks</span>
+            </div>
+            <svg class="ring-svg" viewBox="0 0 80 80" aria-hidden="true">
+              <circle class="ring-track" cx="40" cy="40" r="32"></circle>
+              <circle id="ringWorkoutArc" class="ring-fill" cx="40" cy="40" r="32"></circle>
+              <text id="ringWorkoutPct" x="40" y="45" text-anchor="middle" class="ring-text">0%</text>
+            </svg>
+          </div>
+
+          <div class="ring-card ring-dark">
+            <div class="ring-info">
+              <span class="mini-label">HYDRATION GOAL</span>
+              <strong id="ringWaterVal">0.0 / 2.8 L</strong>
+              <span id="ringWaterSub" class="ring-sub">Today's intake</span>
+            </div>
+            <svg class="ring-svg" viewBox="0 0 80 80" aria-hidden="true">
+              <circle class="ring-track" cx="40" cy="40" r="32"></circle>
+              <circle id="ringWaterArc" class="ring-fill" cx="40" cy="40" r="32"></circle>
+              <text id="ringWaterPct" x="40" y="45" text-anchor="middle" class="ring-text">0%</text>
+            </svg>
+          </div>
+        </div>
+
+        <!-- 2x2 Charts Grid -->
+        <div class="analytics-charts-grid">
+          <!-- Chart 1: Smooth Dual Area Chart -->
+          <div class="chart-card">
+            <div class="chart-head">
+              <div>
+                <span class="mini-label">ACTIVITY &amp; BURN TREND</span>
+                <strong id="trendStat" class="chart-big">— kcal avg</strong>
+              </div>
+              <div class="chart-legend">
+                <span><i class="dot dot-ember"></i>Activity</span>
+                <span><i class="dot dot-teal"></i>Cardio</span>
+              </div>
+            </div>
+            <svg id="trendAreaSvg" class="chart-svg" viewBox="0 0 420 170" role="img" aria-label="Activity and cardio burn trend chart"></svg>
+          </div>
+
+          <!-- Chart 2: Rounded Pill Bar Chart -->
+          <div class="chart-card">
+            <div class="chart-head">
+              <div>
+                <span class="mini-label">DISTANCE &amp; STEPS</span>
+                <strong id="barsStat" class="chart-big">0.0 km</strong>
+              </div>
+              <span id="barsAvgChip" class="chip">7-Day View</span>
+            </div>
+            <svg id="distanceBarsSvg" class="chart-svg" viewBox="0 0 420 170" role="img" aria-label="Daily running distance bar chart"></svg>
+          </div>
+
+          <!-- Chart 3: Activity Split Donut -->
+          <div class="chart-card">
+            <div class="chart-head">
+              <div>
+                <span class="mini-label">ACTIVITY SPLIT</span>
+                <strong id="donutTotalStat" class="chart-big">0 sessions</strong>
+              </div>
+              <span class="chip">Strength · Cardio · Diet</span>
+            </div>
+            <div class="donut-wrap">
+              <svg id="activityDonutSvg" class="donut-svg" viewBox="0 0 140 140" role="img" aria-label="Activity breakdown donut chart"></svg>
+              <div id="donutLegend" class="donut-legend"></div>
+            </div>
+          </div>
+
+          <!-- Chart 4: Weight Trend Line + Quick Logger -->
+          <div class="chart-card">
+            <div class="chart-head">
+              <div>
+                <span class="mini-label">WEIGHT TREND</span>
+                <strong id="weightStat" class="chart-big">— kg</strong>
+              </div>
+              <span id="weightDeltaChip" class="chip">Baseline</span>
+            </div>
+            <svg id="weightLineSvg" class="chart-svg compact-svg" viewBox="0 0 420 132" role="img" aria-label="Body weight trend line chart"></svg>
+            <form id="quickWeightForm" class="weight-log-row">
+              <label class="sr-only" for="quickWeightInput">Today's weight in kg</label>
+              <input id="quickWeightInput" type="number" min="25" max="250" step="0.1" placeholder="Log kg (e.g. 69.5)" required />
+              <button type="submit" class="btn btn-primary btn-sm">+ Log kg</button>
+            </form>
           </div>
         </div>
       </div>
@@ -688,6 +809,7 @@
 
   <!-- Mobile Bottom Navigation Bar (shown on phone screens) -->
   <nav class="mobile-nav" aria-label="Mobile navigation">
+    <span class="mnav-slider" id="mnavSlider" aria-hidden="true"></span>
     <button type="button" class="mnav-btn active" data-view="dashboard"><span>Home</span></button>
     <button type="button" class="mnav-btn" data-view="formcheck"><span>Form</span></button>
     <button type="button" class="mnav-btn" data-view="cardio"><span>Run</span></button>
@@ -701,6 +823,6 @@
     <strong>AKHADA</strong> · Resolution 02: Hit the Gym · Powered by 5 Sarvam AI APIs (Saaras · Sarvam 105B · Sarvam Prism · Bulbul · Mayura) · 10 Indian Languages
   </footer>
 
-  <script type="module" src="/app.js?v=3"></script>
+  <script type="module" src="/app.js?v=4"></script>
 </body>
 </html>

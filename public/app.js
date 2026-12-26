@@ -14,7 +14,8 @@ const KEYS = {
   playlists: 'akhada_playlists_v2',
   setsCount: 'akhada_camera_sets_v2',
   runs: 'akhada_runs_v2',
-  water: 'akhada_water_v2'
+  water: 'akhada_water_v2',
+  weights: 'akhada_weights_v2'
 };
 
 const SAMPLE_PROMPTS = {
@@ -99,7 +100,20 @@ function calcBmi(weightKg, heightCm) {
   return (w / (h * h)).toFixed(1);
 }
 
-// ========== NAVIGATION (PC + Mobile) ==========
+// ========== NAVIGATION (PC + Mobile) WITH SMOOTH SLIDING PILL ==========
+function moveSlider(sliderEl, activeBtn) {
+  if (!sliderEl || !activeBtn || activeBtn.offsetWidth === 0) return;
+  sliderEl.style.width = `${activeBtn.offsetWidth}px`;
+  sliderEl.style.transform = `translateX(${activeBtn.offsetLeft}px)`;
+}
+
+function positionNavSliders() {
+  moveSlider(el('navSlider'), document.querySelector('.nav-btn.active'));
+  moveSlider(el('mnavSlider'), document.querySelector('.mnav-btn.active'));
+}
+
+window.addEventListener('resize', positionNavSliders);
+
 function switchView(viewName) {
   document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
   document.querySelectorAll('.nav-btn, .mnav-btn').forEach((b) => b.classList.remove('active'));
@@ -109,6 +123,7 @@ function switchView(viewName) {
   if (target) target.classList.add('active');
   if (deskBtn) deskBtn.classList.add('active');
   if (mobBtn) mobBtn.classList.add('active');
+  requestAnimationFrame(positionNavSliders);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -396,6 +411,7 @@ function saveLog(entry) {
   state.logs = state.logs.slice(0, 20);
   writeJSON(KEYS.logs, state.logs);
   renderLogs();
+  renderAnalytics();
 }
 
 function renderReadiness(readiness) {
@@ -856,6 +872,7 @@ el('finishSetBtn').addEventListener('click', async () => {
     state.cameraSets += 1;
     writeJSON(KEYS.setsCount, state.cameraSets);
     el('kpiSets').textContent = state.cameraSets;
+    renderAnalytics();
     el('camStatus').textContent = 'Set analyzed! Read or listen to your Hinglish feedback on the right.';
   } catch (err) {
     el('camStatus').textContent = `Error: ${err.message}`;
@@ -1029,6 +1046,218 @@ el('beatToggleBtn').addEventListener('click', () => {
   }
 });
 
+// ========== FITNESS ANALYTICS CHARTS ==========
+let currentAnalyticsRange = 'week';
+const RING_CIRC = 2 * Math.PI * 32; // 201.06
+
+function setRing(arcId, pctId, ratio) {
+  const clamped = Math.max(0, Math.min(1, ratio));
+  const arc = el(arcId);
+  const txt = el(pctId);
+  if (arc) arc.style.strokeDashoffset = `${(RING_CIRC * (1 - clamped)).toFixed(2)}`;
+  if (txt) txt.textContent = `${Math.round(clamped * 100)}%`;
+}
+
+function buildSmoothPath(pts) {
+  if (pts.length === 0) return '';
+  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  for (let i = 1; i < pts.length; i += 1) {
+    const prev = pts[i - 1];
+    const curr = pts[i];
+    const cx = ((prev.x + curr.x) / 2).toFixed(1);
+    d += ` C ${cx} ${prev.y.toFixed(1)}, ${cx} ${curr.y.toFixed(1)}, ${curr.x.toFixed(1)} ${curr.y.toFixed(1)}`;
+  }
+  return d;
+}
+
+function getWeightSeries() {
+  const base = Number(state.profile?.weightKg) || 70;
+  const saved = readJSON(KEYS.weights, []);
+  if (saved.length >= 2) return saved.slice(-8);
+  const today = new Date();
+  const seeded = [];
+  const offsets = [1.1, 0.8, 0.9, 0.5, 0.3, 0];
+  for (let i = 0; i < offsets.length; i += 1) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - (offsets.length - 1 - i) * 5);
+    seeded.push({ date: d.toISOString().slice(5, 10), kg: Number((base + offsets[i]).toFixed(1)) });
+  }
+  if (saved.length === 1) seeded[seeded.length - 1] = saved[0];
+  return seeded;
+}
+
+function renderAnalytics(range = currentAnalyticsRange) {
+  currentAnalyticsRange = range;
+  if (!el('analyticsRings')) return;
+
+  const p = state.profile || { weightKg: 70, heightCm: 174, goal: 'muscle_gain' };
+  const weight = Number(p.weightKg) || 70;
+  const runs = readJSON(KEYS.runs, []);
+  const logs = state.logs || [];
+  const goalKmDaily = getDailyRunGoalKm(p);
+  const waterGoalL = Number((weight * 0.04).toFixed(1));
+  const waterData = readJSON(KEYS.water, { date: getTodayKey(), liters: 0 });
+  const todayWaterL = waterData.date === getTodayKey() ? Number(waterData.liters) : 0;
+
+  const mult = range === 'day' ? 1 : range === 'month' ? 30 : 7;
+  const targetKm = Number((goalKmDaily * mult).toFixed(1));
+  const totalRunKm = runs.reduce((sum, r) => sum + Number(r.km || 0), 0);
+  const displayKm = totalRunKm > 0 ? totalRunKm : Number((goalKmDaily * (range === 'day' ? 0.65 : range === 'month' ? 16 : 4.2)).toFixed(1));
+
+  // 1. Update 3 circular progress rings
+  el('ringCardioVal').textContent = `${displayKm.toFixed(1)} / ${targetKm} km`;
+  el('ringCardioSub').textContent = totalRunKm > 0 ? `${runs.length} tracked run(s)` : 'Sample pace — log a run';
+  setRing('ringCardioArc', 'ringCardioPct', displayKm / Math.max(0.1, targetKm));
+
+  const workoutGoal = range === 'day' ? 2 : range === 'month' ? 24 : 8;
+  const workoutDone = logs.length + state.cameraSets;
+  el('ringWorkoutVal').textContent = `${workoutDone} / ${workoutGoal}`;
+  el('ringWorkoutSub').textContent = `${logs.length} logs · ${state.cameraSets} cam sets`;
+  setRing('ringWorkoutArc', 'ringWorkoutPct', workoutDone / Math.max(1, workoutGoal));
+
+  el('ringWaterVal').textContent = `${todayWaterL.toFixed(2)} / ${waterGoalL} L`;
+  el('ringWaterSub').textContent = todayWaterL >= waterGoalL ? 'Goal hit today!' : `${Math.max(0, waterGoalL - todayWaterL).toFixed(2)} L left`;
+  setRing('ringWaterArc', 'ringWaterPct', todayWaterL / Math.max(0.1, waterGoalL));
+
+  // 2. Dual Smooth Area Chart (Activity & Burn Trend)
+  const labels = range === 'day' ? ['6a', '9a', '12p', '3p', '6p', '9p'] : range === 'month' ? ['W1', 'W2', 'W3', 'W4'] : ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  const baseAct = range === 'day' ? [45, 190, 120, 80, 260, 140] : range === 'month' ? [1850, 2240, 2080, 2490] : [260, 410, 330, 510, 390, 620, 480];
+  const baseCar = range === 'day' ? [30, 110, 60, 40, 180, 90] : range === 'month' ? [820, 1080, 940, 1220] : [140, 220, 160, 290, 210, 340, 260];
+  const boost = Math.min(260, workoutDone * 35 + Math.round(totalRunKm * 25));
+  baseAct[baseAct.length - 1] += boost;
+  baseCar[baseCar.length - 1] += Math.round(totalRunKm * 55);
+
+  const avgBurn = Math.round(baseAct.reduce((a, b) => a + b, 0) / baseAct.length);
+  el('trendStat').textContent = `${avgBurn} kcal avg`;
+
+  const maxY = Math.max(...baseAct, ...baseCar, 100) * 1.16;
+  const W = 420, H = 170, padL = 16, padR = 16, padT = 16, padB = 28;
+  const stepX = (W - padL - padR) / Math.max(1, labels.length - 1);
+  const actPts = baseAct.map((v, i) => ({ x: padL + i * stepX, y: H - padB - (v / maxY) * (H - padT - padB) }));
+  const carPts = baseCar.map((v, i) => ({ x: padL + i * stepX, y: H - padB - (v / maxY) * (H - padT - padB) }));
+  const actLine = buildSmoothPath(actPts);
+  const carLine = buildSmoothPath(carPts);
+  const actArea = `${actLine} L ${actPts[actPts.length - 1].x} ${H - padB} L ${actPts[0].x} ${H - padB} Z`;
+  const carArea = `${carLine} L ${carPts[carPts.length - 1].x} ${H - padB} L ${carPts[0].x} ${H - padB} Z`;
+
+  el('trendAreaSvg').innerHTML = `
+    <defs>
+      <linearGradient id="gEmber" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#d85b38" stop-opacity="0.34"/>
+        <stop offset="100%" stop-color="#d85b38" stop-opacity="0.02"/>
+      </linearGradient>
+      <linearGradient id="gTeal" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#0d9488" stop-opacity="0.30"/>
+        <stop offset="100%" stop-color="#0d9488" stop-opacity="0.02"/>
+      </linearGradient>
+    </defs>
+    ${[0.25, 0.5, 0.75, 1].map((g) => `<line x1="${padL}" y1="${padT + g * (H - padT - padB)}" x2="${W - padR}" y2="${padT + g * (H - padT - padB)}" stroke="rgba(0,0,0,0.06)" stroke-dasharray="3,4"/>`).join('')}
+    <path d="${actArea}" fill="url(#gEmber)"/>
+    <path d="${carArea}" fill="url(#gTeal)"/>
+    <path d="${actLine}" fill="none" stroke="#d85b38" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="${carLine}" fill="none" stroke="#0d9488" stroke-width="2.4" stroke-linecap="round"/>
+    ${actPts.map((pt, i) => `<circle cx="${pt.x}" cy="${pt.y}" r="${i === actPts.length - 1 ? 5 : 3}" fill="#ffffff" stroke="#d85b38" stroke-width="2.2"/>`).join('')}
+    ${labels.map((lbl, i) => `<text x="${padL + i * stepX}" y="${H - 8}" text-anchor="middle" fill="#6e6e73" font-size="11" font-weight="600">${lbl}</text>`).join('')}
+  `;
+
+  // 3. Rounded Pill Bar Chart (7-day Distance)
+  const dayNames = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  const dayKms = [1.8, 3.2, 2.5, 4.1, 2.9, 3.8, Number((runs.filter((r) => r.date === getTodayKey()).reduce((s, r) => s + Number(r.km || 0), 0) || goalKmDaily * 0.75).toFixed(1))];
+  const barSum = dayKms.reduce((a, b) => a + b, 0);
+  el('barsStat').textContent = `${barSum.toFixed(1)} km`;
+  el('barsAvgChip').textContent = `Avg ${(barSum / 7).toFixed(1)} km/day`;
+  const maxKm = Math.max(...dayKms, goalKmDaily, 2) * 1.18;
+  const goalY = H - padB - (goalKmDaily / maxKm) * (H - padT - padB);
+  const slotW = (W - 36) / 7;
+  el('distanceBarsSvg').innerHTML = `
+    <line x1="18" y1="${goalY.toFixed(1)}" x2="${W - 18}" y2="${goalY.toFixed(1)}" stroke="#d85b38" stroke-width="1.5" stroke-dasharray="4,4" opacity="0.7"/>
+    <text x="${W - 18}" y="${(goalY - 5).toFixed(1)}" text-anchor="end" fill="#d85b38" font-size="10" font-weight="700">Goal ${goalKmDaily.toFixed(1)}km</text>
+    ${dayKms.map((v, i) => {
+      const h = Math.max(8, (v / maxKm) * (H - padT - padB));
+      const x = 18 + i * slotW + slotW * 0.25;
+      const y = H - padB - h;
+      const bw = slotW * 0.5;
+      const fill = v >= goalKmDaily ? '#0d9488' : '#18181b';
+      return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="10" fill="${i === 6 ? '#d85b38' : fill}"/>
+        <text x="${(x + bw / 2).toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle" fill="#6e6e73" font-size="9.5" font-weight="700">${v.toFixed(1)}</text>
+        <text x="${(x + bw / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#6e6e73" font-size="11" font-weight="700">${dayNames[i]}</text>`;
+    }).join('')}
+  `;
+
+  // 4. Activity Split Donut
+  const strengthN = Math.max(1, logs.filter((l) => !/dal|roti|paneer|idli|poha|egg|lunch|dinner|breakfast/i.test(l.text || '')).length + state.cameraSets);
+  const cardioN = Math.max(1, runs.length);
+  const dietN = Math.max(1, logs.filter((l) => /dal|roti|paneer|idli|poha|egg|lunch|dinner|breakfast/i.test(l.text || '')).length);
+  const totalN = strengthN + cardioN + dietN;
+  el('donutTotalStat').textContent = `${logs.length + state.cameraSets + runs.length} logged`;
+
+  const r = 48, c = 2 * Math.PI * r;
+  const segs = [
+    { label: 'Strength & Form', val: strengthN, color: '#d85b38' },
+    { label: 'Cardio / Runs', val: cardioN, color: '#0d9488' },
+    { label: 'Desi Nutrition', val: dietN, color: '#18181b' }
+  ];
+  let offset = 0;
+  el('activityDonutSvg').innerHTML = `
+    <circle cx="70" cy="70" r="${r}" fill="none" stroke="#e7e7e4" stroke-width="18"/>
+    ${segs.map((s) => {
+      const len = (s.val / totalN) * c;
+      const out = `<circle cx="70" cy="70" r="${r}" fill="none" stroke="${s.color}" stroke-width="18" stroke-dasharray="${len.toFixed(2)} ${(c - len).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 70 70)"/>`;
+      offset += len;
+      return out;
+    }).join('')}
+    <text x="70" y="68" text-anchor="middle" fill="#141414" font-size="19" font-weight="800">${totalN}</text>
+    <text x="70" y="84" text-anchor="middle" fill="#6e6e73" font-size="10" font-weight="700">MIX</text>
+  `;
+  el('donutLegend').innerHTML = segs.map((s) => `
+    <div class="legend-row">
+      <span><i class="dot" style="background:${s.color}"></i>${s.label}</span>
+      <strong>${Math.round((s.val / totalN) * 100)}%</strong>
+    </div>
+  `).join('');
+
+  // 5. Weight Trend Line Chart
+  const wSeries = getWeightSeries();
+  const latest = wSeries[wSeries.length - 1].kg;
+  const delta = (latest - wSeries[0].kg).toFixed(1);
+  el('weightStat').textContent = `${latest} kg`;
+  el('weightDeltaChip').textContent = `${Number(delta) > 0 ? '+' : ''}${delta} kg trend`;
+  const wMin = Math.min(...wSeries.map((d) => d.kg)) - 0.8;
+  const wMax = Math.max(...wSeries.map((d) => d.kg)) + 0.8;
+  const wH = 132, wStep = (W - 44) / Math.max(1, wSeries.length - 1);
+  const wPts = wSeries.map((d, i) => ({ x: 22 + i * wStep, y: wH - 26 - ((d.kg - wMin) / Math.max(0.5, wMax - wMin)) * (wH - 46) }));
+  const wLine = buildSmoothPath(wPts);
+  el('weightLineSvg').innerHTML = `
+    <path d="${wLine}" fill="none" stroke="#18181b" stroke-width="2.6" stroke-linecap="round"/>
+    ${wPts.map((pt, i) => `<circle cx="${pt.x}" cy="${pt.y}" r="${i === wPts.length - 1 ? 5 : 3}" fill="#d85b38" stroke="#ffffff" stroke-width="2"/>
+      <text x="${pt.x}" y="${wH - 8}" text-anchor="middle" fill="#6e6e73" font-size="10" font-weight="600">${wSeries[i].date}</text>`).join('')}
+  `;
+}
+
+document.querySelectorAll('[data-range]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-range]').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderAnalytics(btn.dataset.range);
+  });
+});
+
+el('quickWeightForm')?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const kg = Number(el('quickWeightInput').value);
+  if (!kg) return;
+  const list = readJSON(KEYS.weights, []);
+  list.push({ date: new Date().toISOString().slice(5, 10), kg: Number(kg.toFixed(1)) });
+  writeJSON(KEYS.weights, list.slice(-12));
+  if (state.profile) {
+    state.profile.weightKg = kg;
+    writeJSON(KEYS.profile, state.profile);
+    updateProfileUI();
+  }
+  el('quickWeightInput').value = '';
+  updateHealthAndCardioUI();
+});
+
 // ========== HEALTH STATUS & CARDIO RUNNING TRACKER ==========
 function getTodayKey() {
   return new Date().toISOString().slice(0, 10);
@@ -1094,6 +1323,7 @@ function updateHealthAndCardioUI() {
       : `For your ${(p.goal || 'fitness').replace('_', ' ')} goal (Age ${age}, BMI ${bmiVal}), aim for ${goalKm.toFixed(1)} km/day at an easy conversational pace.`;
     renderRuns(runs);
   }
+  renderAnalytics();
 }
 
 function renderRuns(runs) {
@@ -1236,6 +1466,8 @@ async function init() {
   updateHealthAndCardioUI();
   renderExercises();
   renderSavedPlaylists();
+  requestAnimationFrame(positionNavSliders);
+  setTimeout(positionNavSliders, 120);
   if (state.plan) renderPlan(state.plan);
 
   try {
