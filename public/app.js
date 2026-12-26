@@ -137,11 +137,13 @@ document.querySelectorAll('[data-goto]').forEach((btn) => {
 // ========== AUTH & PROFILE ==========
 function updateProfileUI() {
   const p = state.profile;
-  const authBtn = el('authNavBtn');
+  const authLabel = el('authLabel');
+  const authAvatar = el('authAvatar');
 
   if (p?.name) {
     const first = p.name.split(' ')[0];
-    authBtn.textContent = first;
+    if (authLabel) authLabel.textContent = first;
+    if (authAvatar) authAvatar.textContent = first[0].toUpperCase();
     el('heroGreeting').textContent = `Let's train, ${first}!`;
     const age = calcAge(p.dob) || '—';
     const bmi = calcBmi(p.weightKg, p.heightCm) || '—';
@@ -166,7 +168,8 @@ function updateProfileUI() {
     el('profDiet').value = p.dietType || 'veg';
     updateLiveProfileCalc();
   } else {
-    authBtn.textContent = 'Sign In';
+    if (authLabel) authLabel.textContent = 'Sign In';
+    if (authAvatar) authAvatar.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M5 20c1.5-4 12.5-4 14 0"></path></svg>';
   }
 
   // Sync Home/Gym segmented buttons
@@ -1471,18 +1474,7 @@ async function init() {
   if (state.plan) renderPlan(state.plan);
 
   try {
-    const [health, langs] = await Promise.all([
-      fetch('/api/health').then((r) => r.json()),
-      fetch('/api/languages').then((r) => r.json())
-    ]);
-    const badge = el('modeBadge');
-    if (health.mode === 'live') {
-      badge.textContent = 'LIVE · SARVAM API';
-      badge.className = 'status-pill status-live';
-    } else {
-      badge.textContent = 'DEMO MODE';
-      badge.className = 'status-pill status-demo';
-    }
+    const langs = await fetch('/api/languages').then((r) => r.json());
     state.languages = langs.languages || [];
     for (const selectId of ['languageSelect', 'translateSelect', 'planTranslateSelect']) {
       const sel = el(selectId);
@@ -1490,7 +1482,7 @@ async function init() {
       for (const lang of state.languages) {
         const opt = document.createElement('option');
         opt.value = lang.code;
-        opt.textContent = selectId === 'languageSelect' ? `${lang.nativeName} (${lang.name})` : lang.name;
+        opt.textContent = selectId === 'languageSelect' ? `${lang.nativeName} · ${lang.name}` : lang.name;
         sel.appendChild(opt);
       }
     }

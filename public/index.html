@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=4" />
+  <link rel="stylesheet" href="/styles.css?v=5" />
 </head>
 <body>
   <!-- Sticky Top Navigation Bar -->
@@ -33,11 +33,26 @@
     </nav>
 
     <div class="nav-right">
-      <span id="modeBadge" class="hidden" role="status" aria-hidden="true"></span>
-      <select id="languageSelect" class="nav-select" aria-label="Coaching language">
-        <option value="hi-IN">हिन्दी (Hindi)</option>
-      </select>
-      <button type="button" id="authNavBtn" class="btn-auth">Sign In</button>
+      <div class="lang-pill" title="Choose coaching language">
+        <svg class="lang-globe" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M3 12h18"></path>
+          <path d="M12 3a14 14 0 0 1 0 18"></path>
+          <path d="M12 3a14 14 0 0 0 0 18"></path>
+        </svg>
+        <select id="languageSelect" class="lang-select" aria-label="Coaching language">
+          <option value="hi-IN">हिन्दी</option>
+        </select>
+        <svg class="lang-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m6 9 6 6 6-6"></path>
+        </svg>
+      </div>
+      <button type="button" id="authNavBtn" class="user-pill">
+        <span id="authAvatar" class="user-avatar" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M5 20c1.5-4 12.5-4 14 0"></path></svg>
+        </span>
+        <span id="authLabel">Sign In</span>
+      </button>
     </div>
   </header>
 
@@ -823,6 +838,6 @@
     <strong>AKHADA</strong> · Resolution 02: Hit the Gym · Powered by 5 Sarvam AI APIs (Saaras · Sarvam 105B · Sarvam Prism · Bulbul · Mayura) · 10 Indian Languages
   </footer>
 
-  <script type="module" src="/app.js?v=4"></script>
+  <script type="module" src="/app.js?v=5"></script>
 </body>
 </html>
