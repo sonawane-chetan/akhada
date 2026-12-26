@@ -12,7 +12,9 @@ const KEYS = {
   auth: 'akhada_auth_v2',
   plan: 'akhada_plan_v2',
   playlists: 'akhada_playlists_v2',
-  setsCount: 'akhada_camera_sets_v2'
+  setsCount: 'akhada_camera_sets_v2',
+  runs: 'akhada_runs_v2',
+  water: 'akhada_water_v2'
 };
 
 const SAMPLE_PROMPTS = {
@@ -97,18 +99,20 @@ function calcBmi(weightKg, heightCm) {
   return (w / (h * h)).toFixed(1);
 }
 
-// ========== NAVIGATION ==========
+// ========== NAVIGATION (PC + Mobile) ==========
 function switchView(viewName) {
   document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
-  document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
+  document.querySelectorAll('.nav-btn, .mnav-btn').forEach((b) => b.classList.remove('active'));
   const target = el(`view-${viewName}`);
-  const btn = document.querySelector(`.nav-btn[data-view="${viewName}"]`);
+  const deskBtn = document.querySelector(`.nav-btn[data-view="${viewName}"]`);
+  const mobBtn = document.querySelector(`.mnav-btn[data-view="${viewName}"]`);
   if (target) target.classList.add('active');
-  if (btn) btn.classList.add('active');
+  if (deskBtn) deskBtn.classList.add('active');
+  if (mobBtn) mobBtn.classList.add('active');
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-document.querySelectorAll('.nav-btn').forEach((btn) => {
+document.querySelectorAll('.nav-btn, .mnav-btn').forEach((btn) => {
   btn.addEventListener('click', () => switchView(btn.dataset.view));
 });
 document.querySelectorAll('[data-goto]').forEach((btn) => {
@@ -232,6 +236,7 @@ el('profileForm').addEventListener('submit', async (e) => {
   state.formMode = state.profile.workoutMode;
   writeJSON(KEYS.profile, state.profile);
   updateProfileUI();
+  updateHealthAndCardioUI();
   renderExercises();
   el('profileStatus').textContent = 'Profile saved! Generating your tailored fit & desi diet plan…';
   await generatePlan();
@@ -1024,6 +1029,199 @@ el('beatToggleBtn').addEventListener('click', () => {
   }
 });
 
+// ========== HEALTH STATUS & CARDIO RUNNING TRACKER ==========
+function getTodayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function getDailyRunGoalKm(profile) {
+  const goal = profile?.goal || 'muscle_gain';
+  const bmi = Number(calcBmi(profile?.weightKg, profile?.heightCm)) || 22.5;
+  if (goal === 'fat_loss' || bmi >= 26) return 4.5;
+  if (goal === 'stay_fit') return 3.5;
+  if (goal === 'strength') return 2.0;
+  return 2.5; // muscle_gain
+}
+
+function updateHealthAndCardioUI() {
+  const p = state.profile || { age: 22, weightKg: 70, heightCm: 174, goal: 'muscle_gain', dob: '2004-01-15' };
+  const age = calcAge(p.dob) || p.age || 22;
+  const weight = Number(p.weightKg) || 70;
+  const heightCm = Number(p.heightCm) || 174;
+  const heightM = heightCm / 100;
+  const bmiVal = Number((weight / (heightM * heightM)).toFixed(1));
+  const bmiCat = bmiVal < 18.5 ? 'Underweight' : bmiVal < 25 ? 'Normal' : bmiVal < 30 ? 'Overweight' : 'Obese';
+  const minHealthyKg = (18.5 * heightM * heightM).toFixed(0);
+  const maxHealthyKg = (24.9 * heightM * heightM).toFixed(0);
+  const maxHr = Math.max(150, 220 - age);
+  const hrLow = Math.round(maxHr * 0.6);
+  const hrHigh = Math.round(maxHr * 0.8);
+  const bmr = Math.round(10 * weight + 6.25 * heightCm - 5 * age + 5);
+  const waterGoalL = Number((weight * 0.04).toFixed(1));
+  const todayWater = readJSON(KEYS.water, { date: getTodayKey(), liters: 0 });
+  const currentL = todayWater.date === getTodayKey() ? Number(todayWater.liters) : 0;
+
+  if (el('healthStatusBadge')) {
+    el('healthStatusBadge').textContent = `${bmiCat} BMI`;
+    el('hlBmi').textContent = `${bmiVal} (${bmiCat})`;
+    el('hlWeightRange').textContent = `Healthy: ${minHealthyKg}–${maxHealthyKg} kg`;
+    el('hlMaxHr').textContent = `${maxHr} bpm max`;
+    el('hlHrZone').textContent = `Cardio zone: ${hrLow}–${hrHigh} bpm`;
+    el('hlBmr').textContent = `${bmr} kcal BMR`;
+    el('hlSteps').textContent = p.goal === 'fat_loss' ? 'Steps: 10,000+/day' : 'Steps: 8,000+/day';
+    el('hlWater').textContent = `${currentL.toFixed(2)} / ${waterGoalL} L`;
+  }
+
+  // Cardio Daily Target & Progress
+  const goalKm = getDailyRunGoalKm(p);
+  const runs = readJSON(KEYS.runs, []);
+  const today = getTodayKey();
+  const todayRuns = runs.filter((r) => r.date === today);
+  const todayKm = todayRuns.reduce((sum, r) => sum + Number(r.km || 0), 0);
+  const todayCals = Math.round(todayKm * weight * 1.03);
+  const pct = Math.min(100, Math.round((todayKm / goalKm) * 100));
+
+  if (el('dailyRunBadge')) {
+    el('dailyRunBadge').textContent = `Daily Goal: ${goalKm.toFixed(1)} km`;
+    el('cardioTodayKm').textContent = `${todayKm.toFixed(2)} km`;
+    el('cardioGoalSub').textContent = `of ${goalKm.toFixed(1)} km daily goal`;
+    el('cardioCalories').textContent = `${todayCals} kcal`;
+    el('cardioHrTarget').textContent = `${hrLow}–${hrHigh} bpm`;
+    el('cardioPctLabel').textContent = `${pct}%`;
+    el('cardioProgressFill').style.width = `${pct}%`;
+    el('cardioPlanNote').textContent = p.goal === 'fat_loss'
+      ? `Fat-loss target: run/brisk-walk ${goalKm.toFixed(1)} km/day staying around ${hrLow}–${hrHigh} bpm.`
+      : `For your ${(p.goal || 'fitness').replace('_', ' ')} goal (Age ${age}, BMI ${bmiVal}), aim for ${goalKm.toFixed(1)} km/day at an easy conversational pace.`;
+    renderRuns(runs);
+  }
+}
+
+function renderRuns(runs) {
+  const ul = el('runHistoryList');
+  if (!ul) return;
+  el('totalRunsChip').textContent = `${runs.length} ${runs.length === 1 ? 'run' : 'runs'}`;
+  ul.textContent = '';
+  if (runs.length === 0) {
+    const li = document.createElement('li');
+    li.className = 'muted empty';
+    li.textContent = 'No runs logged yet. Start your first km today!';
+    ul.appendChild(li);
+    return;
+  }
+  for (const r of runs.slice(0, 12)) {
+    const li = document.createElement('li');
+    li.className = 'session-item';
+    li.innerHTML = `<div class="session-meta"><span>${r.date} · ${r.feel || 'Run'}</span><span>${r.pace || '—'} min/km</span></div><div><strong>${Number(r.km).toFixed(2)} km</strong> in ${r.minutes} min</div>`;
+    ul.appendChild(li);
+  }
+}
+
+function saveRunEntry(km, minutes, feel = 'GPS Run') {
+  const runs = readJSON(KEYS.runs, []);
+  const pace = km > 0 ? (minutes / km).toFixed(1) : '—';
+  runs.unshift({
+    date: getTodayKey(),
+    km: Number(km.toFixed(2)),
+    minutes: Math.max(1, Math.round(minutes)),
+    pace,
+    feel
+  });
+  writeJSON(KEYS.runs, runs.slice(0, 30));
+  updateHealthAndCardioUI();
+}
+
+el('addWaterBtn')?.addEventListener('click', () => {
+  const today = getTodayKey();
+  const prev = readJSON(KEYS.water, { date: today, liters: 0 });
+  const liters = (prev.date === today ? Number(prev.liters) : 0) + 0.25;
+  writeJSON(KEYS.water, { date: today, liters });
+  updateHealthAndCardioUI();
+});
+
+el('manualRunForm')?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const km = Number(el('manualKmInput').value);
+  const mins = Number(el('manualMinInput').value);
+  const feel = el('manualRunFeel').value;
+  if (!km || !mins) return;
+  saveRunEntry(km, mins, feel);
+  el('manualKmInput').value = '';
+  el('manualMinInput').value = '';
+});
+
+// Live GPS Run Tracker (Haversine distance + fallback simulation)
+let runWatchId = null;
+let runTimerId = null;
+let runStartMs = 0;
+let runLastPos = null;
+let runDistKm = 0;
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function updateLiveRunReadout() {
+  const elapsedSec = Math.max(0, Math.floor((Date.now() - runStartMs) / 1000));
+  const mm = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
+  const ss = String(elapsedSec % 60).padStart(2, '0');
+  el('liveRunKm').textContent = runDistKm.toFixed(2);
+  el('liveRunTime').textContent = `${mm}:${ss}`;
+  el('liveRunPace').textContent = runDistKm >= 0.05 ? ((elapsedSec / 60) / runDistKm).toFixed(1) : '—';
+}
+
+el('startRunBtn')?.addEventListener('click', () => {
+  runDistKm = 0;
+  runLastPos = null;
+  runStartMs = Date.now();
+  el('startRunBtn').classList.add('hidden');
+  el('stopRunBtn').classList.remove('hidden');
+  el('runGpsStatus').textContent = 'Tracking…';
+
+  runTimerId = setInterval(() => {
+    // gentle treadmill estimate if no GPS deltas arrive
+    if (!runWatchId) runDistKm += 0.0024;
+    updateLiveRunReadout();
+  }, 1000);
+
+  if (navigator.geolocation) {
+    runWatchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        el('runGpsStatus').textContent = 'GPS Locked';
+        if (runLastPos) {
+          const d = haversineKm(runLastPos.lat, runLastPos.lon, pos.coords.latitude, pos.coords.longitude);
+          if (d > 0.004 && d < 0.5) runDistKm += d;
+        }
+        runLastPos = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+        updateLiveRunReadout();
+      },
+      () => {
+        el('runGpsStatus').textContent = 'Indoor Timer Mode';
+        runWatchId = null;
+      },
+      { enableHighAccuracy: true, maximumAge: 2000 }
+    );
+  }
+});
+
+el('stopRunBtn')?.addEventListener('click', () => {
+  if (runWatchId !== null && navigator.geolocation) {
+    navigator.geolocation.clearWatch(runWatchId);
+    runWatchId = null;
+  }
+  clearInterval(runTimerId);
+  const mins = Math.max(1, (Date.now() - runStartMs) / 60000);
+  if (runDistKm >= 0.05) {
+    saveRunEntry(runDistKm, mins, 'Live GPS Run');
+  }
+  el('startRunBtn').classList.remove('hidden');
+  el('stopRunBtn').classList.add('hidden');
+  el('runGpsStatus').textContent = 'Saved!';
+});
+
 // ========== INIT ==========
 async function init() {
   state.logs = readJSON(KEYS.logs, []);
@@ -1035,6 +1233,7 @@ async function init() {
   renderLogs();
   updateTimer();
   updateProfileUI();
+  updateHealthAndCardioUI();
   renderExercises();
   renderSavedPlaylists();
   if (state.plan) renderPlan(state.plan);

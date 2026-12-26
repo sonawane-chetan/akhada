@@ -24,6 +24,7 @@
     <nav class="nav-links" aria-label="Main navigation">
       <button type="button" class="nav-btn active" data-view="dashboard">Dashboard</button>
       <button type="button" class="nav-btn" data-view="formcheck">Form Check</button>
+      <button type="button" class="nav-btn" data-view="cardio">Cardio &amp; Run</button>
       <button type="button" class="nav-btn" data-view="plan">Fit &amp; Diet Plan</button>
       <button type="button" class="nav-btn" data-view="buddy">Hinglish Buddy</button>
       <button type="button" class="nav-btn" data-view="music">Music &amp; Spotify</button>
@@ -88,6 +89,39 @@
           <span class="mini-label">CAMERA SETS</span>
           <strong id="kpiSets" class="kpi-val accent-ember">0</strong>
           <span class="kpi-sub">form analyzed</span>
+        </div>
+      </div>
+
+      <!-- Health Status Essentials (Visible on Dashboard for both PC & Mobile) -->
+      <div class="card health-card" style="margin-bottom:1.25rem;">
+        <div class="card-head tight">
+          <div>
+            <h2>Health Status Essentials</h2>
+            <p class="muted">Live metrics calculated from your Profile (DOB, weight, height &amp; goal)</p>
+          </div>
+          <span id="healthStatusBadge" class="chip">Normal BMI</span>
+        </div>
+        <div class="health-grid">
+          <div class="health-tile">
+            <span class="mini-label">BMI &amp; RANGE</span>
+            <strong id="hlBmi">—</strong>
+            <small id="hlWeightRange" class="muted">Healthy: — kg</small>
+          </div>
+          <div class="health-tile">
+            <span class="mini-label">SAFE MAX HR / CARDIO ZONE</span>
+            <strong id="hlMaxHr">— bpm</strong>
+            <small id="hlHrZone" class="muted">Zone: — bpm</small>
+          </div>
+          <div class="health-tile">
+            <span class="mini-label">BMR / DAILY BURN</span>
+            <strong id="hlBmr">— kcal</strong>
+            <small id="hlSteps" class="muted">Steps: 8,500+/day</small>
+          </div>
+          <div class="health-tile">
+            <span class="mini-label">HYDRATION TODAY</span>
+            <strong id="hlWater">0.0 / 3.0 L</strong>
+            <button type="button" id="addWaterBtn" class="quick-pill" style="margin-top:0.35rem;">+ 1 Glass (250ml)</button>
+          </div>
         </div>
       </div>
 
@@ -281,6 +315,103 @@
             <audio id="formAudio" controls class="audio-player hidden"></audio>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- ========== VIEW 2B: CARDIO & RUNNING TRACKER ========== -->
+    <section id="view-cardio" class="view" aria-label="Cardio and Running Tracker">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">GPS RUN TRACKER · DAILY KM TARGET · HEART RATE ZONES</p>
+          <h1>Cardio &amp; Running</h1>
+          <p class="muted">Track how many km you ran, follow your daily target based on your body stats, and monitor cardio health safely.</p>
+        </div>
+        <span id="dailyRunBadge" class="status-pill status-live">Daily Goal: — km</span>
+      </div>
+
+      <div class="plan-metrics">
+        <div class="kpi-card">
+          <span class="mini-label">RUN TODAY</span>
+          <strong id="cardioTodayKm" class="kpi-val accent-volt">0.00 km</strong>
+          <span id="cardioGoalSub" class="kpi-sub">of — km daily goal</span>
+        </div>
+        <div class="kpi-card">
+          <span class="mini-label">EST. CALORIES BURNED</span>
+          <strong id="cardioCalories" class="kpi-val accent-ember">0 kcal</strong>
+          <span class="kpi-sub">from today's runs</span>
+        </div>
+        <div class="kpi-card">
+          <span class="mini-label">TARGET HR ZONE</span>
+          <strong id="cardioHrTarget" class="kpi-val">— bpm</strong>
+          <span class="kpi-sub">Fat burn &amp; endurance (60–80%)</span>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:1.25rem;">
+        <div class="prob-meta">
+          <strong>Daily Running Progress</strong>
+          <span id="cardioPctLabel" class="mono">0%</span>
+        </div>
+        <div class="prob-track" style="height:12px;">
+          <div id="cardioProgressFill" class="prob-fill fill-push" style="width:0%"></div>
+        </div>
+        <p id="cardioPlanNote" class="muted" style="margin-top:0.6rem;">Complete your Profile to get a personalized daily km target.</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head tight">
+            <h2>Live Run Tracker (GPS)</h2>
+            <span id="runGpsStatus" class="chip">Ready</span>
+          </div>
+          <div class="run-live-readout">
+            <div><span class="mini-label">DISTANCE</span><strong id="liveRunKm" class="mono">0.00</strong><small>km</small></div>
+            <div><span class="mini-label">TIME</span><strong id="liveRunTime" class="mono">00:00</strong><small>mm:ss</small></div>
+            <div><span class="mini-label">AVG PACE</span><strong id="liveRunPace" class="mono">—</strong><small>min/km</small></div>
+          </div>
+          <div class="btn-row center" style="margin-top:1rem;">
+            <button type="button" id="startRunBtn" class="btn btn-primary">Start Run</button>
+            <button type="button" id="stopRunBtn" class="btn btn-volt hidden">Finish &amp; Save Run</button>
+          </div>
+          <p class="muted" style="text-align:center;font-size:0.78rem;margin-top:0.65rem;">Uses phone/browser GPS when available, with a smooth outdoor/treadmill fallback.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head tight">
+            <h2>Log a Completed Run</h2>
+            <span class="chip">Treadmill / Outdoor</span>
+          </div>
+          <form id="manualRunForm" class="stack">
+            <label class="field">
+              <span>Distance Ran (km)</span>
+              <input id="manualKmInput" type="number" min="0.1" max="100" step="0.1" placeholder="e.g. 2.5" required />
+            </label>
+            <label class="field">
+              <span>Duration (minutes)</span>
+              <input id="manualMinInput" type="number" min="1" max="600" step="1" placeholder="e.g. 18" required />
+            </label>
+            <label class="field">
+              <span>How did you feel?</span>
+              <select id="manualRunFeel">
+                <option value="Strong & steady">Strong &amp; steady</option>
+                <option value="Out of breath / tough">Out of breath / tough</option>
+                <option value="Easy recovery jog">Easy recovery jog</option>
+                <option value="Knee/shin tightness">Knee / shin tightness</option>
+              </select>
+            </label>
+            <button type="submit" class="btn btn-primary">Log Run &amp; Update Progress</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:1.25rem;">
+        <div class="card-head tight">
+          <h2>Recent Runs</h2>
+          <span id="totalRunsChip" class="chip">0 runs</span>
+        </div>
+        <ul id="runHistoryList" class="session-list">
+          <li class="muted empty">No runs logged yet. Start your first km today!</li>
+        </ul>
       </div>
     </section>
 
@@ -554,6 +685,17 @@
       <p class="muted" style="font-size:0.76rem;text-align:center;margin:0.4rem 0 0;">Stored locally in your browser for instant hackathon demo access.</p>
     </form>
   </dialog>
+
+  <!-- Mobile Bottom Navigation Bar (shown on phone screens) -->
+  <nav class="mobile-nav" aria-label="Mobile navigation">
+    <button type="button" class="mnav-btn active" data-view="dashboard"><span>Home</span></button>
+    <button type="button" class="mnav-btn" data-view="formcheck"><span>Form</span></button>
+    <button type="button" class="mnav-btn" data-view="cardio"><span>Run</span></button>
+    <button type="button" class="mnav-btn" data-view="plan"><span>Plan</span></button>
+    <button type="button" class="mnav-btn" data-view="buddy"><span>Buddy</span></button>
+    <button type="button" class="mnav-btn" data-view="music"><span>Music</span></button>
+    <button type="button" class="mnav-btn" data-view="profile"><span>Me</span></button>
+  </nav>
 
   <footer class="footer">
     <strong>AKHADA</strong> · Resolution 02: Hit the Gym · Powered by 5 Sarvam AI APIs (Saaras · Sarvam 105B · Sarvam Prism · Bulbul · Mayura) · 10 Indian Languages

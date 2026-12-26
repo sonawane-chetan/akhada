@@ -358,6 +358,42 @@ textarea:focus-visible, input:focus-visible, select:focus-visible, button:focus-
 .auth-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 1.35rem; display: grid; gap: 0.75rem; }
 .btn-close { background: transparent; border: 0; color: var(--muted); font-size: 1.1rem; cursor: pointer; }
 
+/* ========== HEALTH STATUS & CARDIO ========== */
+.health-card { border-left: 3px solid var(--volt); }
+.health-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
+.health-tile {
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 12px; padding: 0.85rem;
+}
+.health-tile strong { display: block; font-size: 1.25rem; margin: 0.15rem 0; color: var(--volt); }
+.health-tile small { display: block; font-size: 0.74rem; }
+
+.run-live-readout {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem;
+  text-align: center; background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 12px; padding: 1rem 0.5rem;
+}
+.run-live-readout strong { display: block; font-size: 1.9rem; color: var(--ember); line-height: 1.1; margin: 0.2rem 0; }
+.run-live-readout small { font-size: 0.74rem; color: var(--muted); }
+
+/* ========== MOBILE BOTTOM NAV ========== */
+.mobile-nav {
+  display: none;
+  position: fixed;
+  bottom: 0; left: 0; right: 0; z-index: 50;
+  background: rgba(11, 14, 17, 0.96);
+  backdrop-filter: blur(14px);
+  border-top: 1px solid var(--border);
+  padding: 0.35rem 0.25rem calc(0.35rem + env(safe-area-inset-bottom));
+  justify-content: space-around;
+}
+.mnav-btn {
+  border: 0; background: transparent; color: var(--muted);
+  font: inherit; font-size: 0.7rem; font-weight: 700;
+  padding: 0.45rem 0.5rem; border-radius: 10px; flex: 1; cursor: pointer;
+}
+.mnav-btn.active { color: #0b0e11; background: var(--ember); }
+
 .footer {
   max-width: 1240px; margin: 0 auto; padding: 1rem 1.25rem 2rem;
   text-align: center; font-size: 0.78rem; color: var(--muted);
@@ -366,6 +402,18 @@ textarea:focus-visible, input:focus-visible, select:focus-visible, button:focus-
 
 @media (max-width: 960px) {
   .hero-card, .grid-2, .grid-formcheck, .profile-grid { grid-template-columns: 1fr; }
-  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .kpi-grid, .health-grid { grid-template-columns: repeat(2, 1fr); }
   .plan-metrics, .profile-summary { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 720px) {
+  .nav-links { display: none; }
+  .mobile-nav { display: flex; }
+  .container { padding: 0.9rem 0.9rem 5rem; }
+  .navbar { padding: 0.65rem 0.9rem; }
+  .footer { padding-bottom: 5rem; }
+  .hero-card { padding: 1.15rem; }
+  .btn { width: auto; }
+  .run-live-readout strong { font-size: 1.45rem; }
+  .kpi-val { font-size: 1.35rem; }
 }
