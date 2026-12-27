@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Akhada — Bulbul v3 Voice Studio (37 Voices)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=7" />
+  <style>
+    .studio-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1.25rem; }
+    .controls-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr); gap: 1rem; align-items: start; }
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: center; justify-content: space-between; margin: 1.25rem 0 1rem; }
+    .search-box { max-width: 280px; background: #fff; border: 1px solid var(--border); border-radius: 999px; padding: 0.52rem 1rem; }
+    .voices-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 0.9rem; }
+    .voice-card {
+      background: #fff; border-radius: 20px; padding: 1rem 1.05rem;
+      box-shadow: var(--shadow); border: 2px solid transparent;
+      display: flex; flex-direction: column; gap: 0.75rem;
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .voice-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+    .voice-card.selected { border-color: var(--ember); background: #fffaf8; }
+    .voice-card.playing { border-color: #0d9488; }
+    .voice-head { display: flex; align-items: center; gap: 0.7rem; }
+    .v-avatar {
+      width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0;
+      display: grid; place-items: center; font-weight: 800; font-size: 1rem; color: #fff;
+      background: linear-gradient(135deg, #2f3033, #141414);
+    }
+    .voice-card.female .v-avatar { background: linear-gradient(135deg, var(--ember), #e8724e); }
+    .voice-card.male .v-avatar { background: linear-gradient(135deg, #0d9488, #0f766e); }
+    .voice-meta h3 { margin: 0; font-size: 0.98rem; font-weight: 800; color: var(--text); }
+    .voice-meta span { font-size: 0.72rem; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+    .voice-actions { display: flex; gap: 0.45rem; margin-top: auto; }
+    .voice-actions .btn { flex: 1; padding: 0.46rem 0.6rem; font-size: 0.78rem; }
+    .pace-row { display: flex; align-items: center; gap: 0.75rem; }
+    .pace-row input[type="range"] { flex: 1; accent-color: var(--ember); }
+    .sticky-player {
+      position: sticky; bottom: 14px; z-index: 40; margin-top: 1.5rem;
+      background: #2f3033; color: #fff; border-radius: 22px; padding: 0.85rem 1.2rem;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem;
+      box-shadow: 0 16px 36px rgba(0,0,0,0.24);
+    }
+    .sticky-player audio { flex: 1; min-width: 220px; height: 36px; }
+    .sticky-meta { min-width: 170px; }
+    .sticky-meta strong { display: block; font-size: 0.9rem; }
+    .sticky-meta span { font-size: 0.74rem; color: #d4d4d8; }
+    @media (max-width: 820px) { .controls-grid { grid-template-columns: 1fr; } .search-box { max-width: 100%; } }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-brand">
+      <div class="brand-mark" aria-hidden="true">अ</div>
+      <div>
+        <span class="brand-title">AKHADA</span>
+        <span class="brand-tag">BULBUL v3 VOICE STUDIO</span>
+      </div>
+    </div>
+    <div class="nav-right">
+      <span id="selectedBadge" class="user-pill" style="cursor:default;">
+        <span class="user-avatar" id="selAvatar">P</span>
+        <span id="selText">Active: priya (1.0x)</span>
+      </span>
+      <a href="/" class="btn btn-volt btn-sm" style="text-decoration:none;">← Back to Akhada</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="studio-top">
+      <div>
+        <p class="eyebrow">SARVAM BULBUL v3 · 37 VOICES</p>
+        <h1 style="margin:0.15rem 0 0;font-size:1.85rem;font-weight:800;letter-spacing:-0.03em;">Test &amp; Pick Your Coach Voice</h1>
+        <p class="muted">Play any voice live with your own text, tweak language &amp; speed, then click <strong>Use Voice</strong> to make it your Akhada coach across the entire app.</p>
+      </div>
+    </div>
+
+    <div class="card controls-grid">
+      <div class="stack">
+        <label class="field">
+          <span>Test Script (spoken by whichever voice you play)</span>
+          <textarea id="sampleText" rows="3">Arre bhai, shabaash! 3 set squats solid lagaye, bas chest upright rakhna aur 90 second rest le lo.</textarea>
+        </label>
+        <div class="chip-row">
+          <button type="button" class="quick-pill" data-preset="hinglish">Hinglish Gym Hype</button>
+          <button type="button" class="quick-pill" data-preset="hindi">Hindi Coaching</button>
+          <button type="button" class="quick-pill" data-preset="english">English Form Tip</button>
+        </div>
+      </div>
+
+      <div class="stack">
+        <label class="field">
+          <span>Language</span>
+          <select id="voiceLang" style="background:var(--surface-2);padding:0.65rem 0.85rem;border-radius:14px;"></select>
+        </label>
+        <div class="field">
+          <span>Speaking Pace: <strong id="paceLabel" class="mono" style="color:var(--ember);">1.00x</strong></span>
+          <div class="pace-row">
+            <span class="muted" style="font-size:0.74rem;">0.8x</span>
+            <input id="paceSlider" type="range" min="0.8" max="1.3" step="0.05" value="1.0" />
+            <span class="muted" style="font-size:0.74rem;">1.3x</span>
+          </div>
+        </div>
+        <p id="studioStatus" class="status-line" style="margin:0;"></p>
+      </div>
+    </div>
+
+    <div class="filter-bar">
+      <div class="segmented" role="group" aria-label="Filter voices">
+        <button type="button" class="seg-btn active" data-filter="all">All (37)</button>
+        <button type="button" class="seg-btn" data-filter="female">Female</button>
+        <button type="button" class="seg-btn" data-filter="male">Male</button>
+      </div>
+      <input id="voiceSearch" class="search-box" type="search" placeholder="Search voice (e.g. aditya, kabir, ritu)…" />
+    </div>
+
+    <div id="voicesGrid" class="voices-grid" aria-live="polite"></div>
+
+    <div class="sticky-player">
+      <div class="sticky-meta">
+        <strong id="playerTitle">Click ▶ Play on any voice</strong>
+        <span id="playerSub">Audio plays live via Bulbul v3</span>
+      </div>
+      <audio id="studioAudio" controls></audio>
+      <a href="/" class="btn btn-primary btn-sm" style="text-decoration:none;">Done · Use in App</a>
+    </div>
+  </main>
+
+  <script type="module">
+    const VOICE_KEY = 'akhada_voice_v2';
+    const PRESETS = {
+      hinglish: 'Arre bhai, shabaash! 3 set squats solid lagaye, bas chest upright rakhna aur 90 second rest le lo.',
+      hindi: 'नमस्ते! आज का वर्कआउट बहुत बढ़िया रहा। अपनी पीठ सीधी रखें और सेट के बाद नब्बे सेकंड आराम करें।',
+      english: 'Great set! Keep your core braced, lower smoothly for two seconds, and grab a ninety second rest before your next round.'
+    };
+
+    const el = (id) => document.getElementById(id);
+    let speakers = [];
+    let activeFilter = 'all';
+    let playingId = null;
+    let saved = { speaker: 'priya', pace: 1.0 };
+
+    try {
+      const raw = localStorage.getItem(VOICE_KEY);
+      if (raw) saved = { ...saved, ...JSON.parse(raw) };
+    } catch {}
+
+    el('paceSlider').value = saved.pace;
+    el('paceLabel').textContent = `${Number(saved.pace).toFixed(2)}x`;
+
+    function updateSelectedBadge() {
+      el('selAvatar').textContent = (saved.speaker || 'p')[0].toUpperCase();
+      el('selText').textContent = `Active: ${saved.speaker} (${Number(saved.pace).toFixed(2)}x)`;
+    }
+    updateSelectedBadge();
+
+    function renderGrid() {
+      const q = el('voiceSearch').value.trim().toLowerCase();
+      const filtered = speakers.filter((s) => {
+        if (activeFilter !== 'all' && s.group !== activeFilter) return false;
+        if (q && !s.name.toLowerCase().includes(q) && !s.id.toLowerCase().includes(q) && !(s.tag || '').toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const grid = el('voicesGrid');
+      grid.textContent = '';
+      for (const s of filtered) {
+        const isSelected = saved.speaker === s.id;
+        const isPlaying = playingId === s.id;
+        const card = document.createElement('article');
+        card.className = `voice-card ${s.group} ${isSelected ? 'selected' : ''} ${isPlaying ? 'playing' : ''}`;
+
+        card.innerHTML = `
+          <div class="voice-head">
+            <div class="v-avatar">${s.name[0]}</div>
+            <div class="voice-meta">
+              <h3>${s.name} ${isSelected ? '✓' : ''}</h3>
+              <span>${s.id} · ${s.group} · ${s.tag || 'v3'}</span>
+            </div>
+          </div>
+          <div class="voice-actions">
+            <button type="button" class="btn btn-secondary btn-play" data-id="${s.id}">${isPlaying ? '⏳ Loading…' : '▶ Test Voice'}</button>
+            <button type="button" class="btn ${isSelected ? 'btn-volt' : 'btn-primary'} btn-use" data-id="${s.id}">${isSelected ? 'Selected' : 'Use Voice'}</button>
+          </div>
+        `;
+        grid.appendChild(card);
+      }
+
+      grid.querySelectorAll('.btn-play').forEach((btn) => {
+        btn.addEventListener('click', () => testVoice(btn.dataset.id, btn));
+      });
+      grid.querySelectorAll('.btn-use').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          saved = { speaker: btn.dataset.id, pace: Number(el('paceSlider').value) || 1.0 };
+          localStorage.setItem(VOICE_KEY, JSON.stringify(saved));
+          updateSelectedBadge();
+          el('studioStatus').textContent = `Saved "${saved.speaker}" (${saved.pace.toFixed(2)}x) as your Akhada coach voice!`;
+          renderGrid();
+        });
+      });
+    }
+
+    async function testVoice(speakerId, btn) {
+      const text = el('sampleText').value.trim();
+      if (!text) return;
+      const languageCode = el('voiceLang').value;
+      const pace = Number(el('paceSlider').value) || 1.0;
+
+      playingId = speakerId;
+      btn.disabled = true;
+      btn.textContent = '⏳ Generating…';
+      el('playerTitle').textContent = `Generating: ${speakerId}`;
+      el('playerSub').textContent = `${languageCode} · ${pace.toFixed(2)}x pace`;
+      el('studioStatus').textContent = `Calling Bulbul v3 with speaker "${speakerId}"…`;
+
+      try {
+        const res = await fetch('/api/speak', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, languageCode, speaker: speakerId, pace })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'TTS failed');
+
+        if (data.speech?.audioBase64) {
+          const audio = el('studioAudio');
+          audio.src = `data:${data.speech.mimeType || 'audio/wav'};base64,${data.speech.audioBase64}`;
+          await audio.play().catch(() => {});
+          el('playerTitle').textContent = `Playing: ${speakerId}`;
+          el('studioStatus').textContent = `Playing "${speakerId}" live via Bulbul v3!`;
+        } else if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = languageCode;
+          u.rate = pace;
+          window.speechSynthesis.speak(u);
+          el('playerTitle').textContent = `Preview (browser fallback): ${speakerId}`;
+          el('studioStatus').textContent = 'Demo mode — add SARVAM_API_KEY in .env for real Bulbul v3 voices.';
+        }
+      } catch (err) {
+        el('studioStatus').textContent = `Error testing "${speakerId}": ${err.message}`;
+        el('playerTitle').textContent = `Failed: ${speakerId}`;
+      } finally {
+        playingId = null;
+        renderGrid();
+      }
+    }
+
+    document.querySelectorAll('[data-preset]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const k = b.dataset.preset;
+        el('sampleText').value = PRESETS[k];
+        if (k === 'english') el('voiceLang').value = 'en-IN';
+        else el('voiceLang').value = 'hi-IN';
+      });
+    });
+
+    document.querySelectorAll('[data-filter]').forEach((b) => {
+      b.addEventListener('click', () => {
+        activeFilter = b.dataset.filter;
+        document.querySelectorAll('[data-filter]').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        renderGrid();
+      });
+    });
+
+    el('voiceSearch').addEventListener('input', renderGrid);
+    el('paceSlider').addEventListener('input', () => {
+      const p = Number(el('paceSlider').value);
+      el('paceLabel').textContent = `${p.toFixed(2)}x`;
+      saved.pace = p;
+    });
+
+    async function init() {
+      const [voicesRes, langsRes] = await Promise.all([
+        fetch('/api/voices').then((r) => r.json()),
+        fetch('/api/languages').then((r) => r.json())
+      ]);
+      speakers = voicesRes.speakers || [];
+      const fCount = speakers.filter((s) => s.group === 'female').length;
+      const mCount = speakers.filter((s) => s.group === 'male').length;
+      document.querySelector('[data-filter="all"]').textContent = `All (${speakers.length})`;
+      document.querySelector('[data-filter="female"]').textContent = `Female (${fCount})`;
+      document.querySelector('[data-filter="male"]').textContent = `Male (${mCount})`;
+
+      const sel = el('voiceLang');
+      for (const l of langsRes.languages || []) {
+        const o = document.createElement('option');
+        o.value = l.code;
+        o.textContent = `${l.nativeName} · ${l.name}`;
+        sel.appendChild(o);
+      }
+      sel.value = 'hi-IN';
+      renderGrid();
+    }
+    init();
+  </script>
+</body>
+</html>

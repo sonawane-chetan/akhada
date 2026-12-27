@@ -498,10 +498,16 @@ async function blobToBase64(blob) {
 }
 
 async function speakText(text, audioEl) {
+  const savedVoice = readJSON('akhada_voice_v2', {});
   const res = await fetch('/api/speak', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, languageCode: state.currentLanguage })
+    body: JSON.stringify({
+      text,
+      languageCode: state.currentLanguage,
+      speaker: savedVoice.speaker || undefined,
+      pace: savedVoice.pace || 1.0
+    })
   });
   const data = await res.json();
   if (data.ok && data.speech?.audioBase64) {

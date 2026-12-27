@@ -81,6 +81,46 @@ export const ENGLISH_LANGUAGE = {
 
 export const SUPPORTED_LANGUAGES = [...INDIAN_LANGUAGES, ENGLISH_LANGUAGE];
 
+export const BULBUL_V3_SPEAKERS = [
+  { id: 'shubh', name: 'Shubh', group: 'male', tag: 'Default' },
+  { id: 'aditya', name: 'Aditya', group: 'male', tag: 'Clear' },
+  { id: 'ritu', name: 'Ritu', group: 'female', tag: 'Warm' },
+  { id: 'priya', name: 'Priya', group: 'female', tag: 'Friendly' },
+  { id: 'neha', name: 'Neha', group: 'female', tag: 'Calm' },
+  { id: 'rahul', name: 'Rahul', group: 'male', tag: 'Coach' },
+  { id: 'pooja', name: 'Pooja', group: 'female', tag: 'Bright' },
+  { id: 'rohan', name: 'Rohan', group: 'male', tag: 'Energetic' },
+  { id: 'simran', name: 'Simran', group: 'female', tag: 'Expressive' },
+  { id: 'kavya', name: 'Kavya', group: 'female', tag: 'Crisp' },
+  { id: 'amit', name: 'Amit', group: 'male', tag: 'Steady' },
+  { id: 'dev', name: 'Dev', group: 'male', tag: 'Deep' },
+  { id: 'ishita', name: 'Ishita', group: 'female', tag: 'Natural' },
+  { id: 'shreya', name: 'Shreya', group: 'female', tag: 'Conversational' },
+  { id: 'ratan', name: 'Ratan', group: 'male', tag: 'Bold' },
+  { id: 'varun', name: 'Varun', group: 'male', tag: 'Upbeat' },
+  { id: 'manan', name: 'Manan', group: 'male', tag: 'Smooth' },
+  { id: 'sumit', name: 'Sumit', group: 'male', tag: 'Casual' },
+  { id: 'roopa', name: 'Roopa', group: 'female', tag: 'Soft' },
+  { id: 'kabir', name: 'Kabir', group: 'male', tag: 'Strong' },
+  { id: 'aayan', name: 'Aayan', group: 'male', tag: 'Modern' },
+  { id: 'ashutosh', name: 'Ashutosh', group: 'male', tag: 'Balanced' },
+  { id: 'advait', name: 'Advait', group: 'male', tag: 'Youthful' },
+  { id: 'amelia', name: 'Amelia', group: 'female', tag: 'Global' },
+  { id: 'sophia', name: 'Sophia', group: 'female', tag: 'Global' },
+  { id: 'anand', name: 'Anand', group: 'male', tag: 'Composed' },
+  { id: 'tanya', name: 'Tanya', group: 'female', tag: 'Lively' },
+  { id: 'tarun', name: 'Tarun', group: 'male', tag: 'Direct' },
+  { id: 'sunny', name: 'Sunny', group: 'male', tag: 'Hype' },
+  { id: 'mani', name: 'Mani', group: 'male', tag: 'Grounded' },
+  { id: 'gokul', name: 'Gokul', group: 'male', tag: 'Warm' },
+  { id: 'vijay', name: 'Vijay', group: 'male', tag: 'Confident' },
+  { id: 'shruti', name: 'Shruti', group: 'female', tag: 'Clear' },
+  { id: 'suhani', name: 'Suhani', group: 'female', tag: 'Cheerful' },
+  { id: 'mohit', name: 'Mohit', group: 'male', tag: 'Neutral' },
+  { id: 'kavitha', name: 'Kavitha', group: 'female', tag: 'Gentle' },
+  { id: 'rehan', name: 'Rehan', group: 'male', tag: 'Relaxed' }
+];
+
 export function getLanguageByCode(code) {
   return SUPPORTED_LANGUAGES.find((lang) => lang.code === code) || INDIAN_LANGUAGES[0];
 }

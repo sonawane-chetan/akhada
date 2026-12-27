@@ -504,9 +504,10 @@ export async function transcribeWithSaaras({ audioBuffer, mimeType = 'audio/webm
   };
 }
 
-export async function speakWithBulbul({ text, languageCode = 'hi-IN', speaker }) {
+export async function speakWithBulbul({ text, languageCode = 'hi-IN', speaker, pace = 1.0 }) {
   const lang = getLanguageByCode(languageCode);
   const apiKey = getApiKey();
+  const safePace = Math.min(1.4, Math.max(0.7, Number(pace) || 1.0));
 
   if (!apiKey) {
     return {
@@ -532,7 +533,7 @@ export async function speakWithBulbul({ text, languageCode = 'hi-IN', speaker })
       model: 'bulbul:v3',
       speaker: speaker || lang.speaker || 'priya',
       speech_sample_rate: 22050,
-      pace: 1.0
+      pace: safePace
     })
   });
 
