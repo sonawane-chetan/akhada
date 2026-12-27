@@ -124,7 +124,8 @@ function serveStaticFile(reqPath, res) {
   });
 }
 
-const server = http.createServer(async (req, res) => {
+export function createAppServer() {
+  return http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   const { pathname } = url;
 
@@ -303,10 +304,15 @@ const server = http.createServer(async (req, res) => {
     const statusCode = err.message === 'Invalid JSON request body.' ? 400 : 500;
     return sendJson(res, statusCode, { ok: false, error: err.message || 'Internal server error' });
   }
-});
+  });
+}
 
-const PORT = Number(process.env.PORT) || 3000;
-server.listen(PORT, '0.0.0.0', () => {
-  const modeLabel = isLiveMode() ? 'LIVE (Sarvam API Key detected)' : 'DEMO (Set SARVAM_API_KEY in .env for live API calls)';
-  console.log(`Akhada running at http://localhost:${PORT} — Mode: ${modeLabel}`);
-});
+const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === __filename;
+if (isDirectRun) {
+  const PORT = Number(process.env.PORT) || 3000;
+  const server = createAppServer();
+  server.listen(PORT, '0.0.0.0', () => {
+    const modeLabel = isLiveMode() ? 'LIVE (Sarvam API Key detected)' : 'DEMO (Set SARVAM_API_KEY in .env for live API calls)';
+    console.log(`Akhada running at http://localhost:${PORT} — Mode: ${modeLabel}`);
+  });
+}

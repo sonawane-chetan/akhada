@@ -504,7 +504,7 @@ export async function transcribeWithSaaras({ audioBuffer, mimeType = 'audio/webm
   };
 }
 
-function naturalizeSpeechText(raw) {
+export function naturalizeSpeechText(raw) {
   return String(raw || '')
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/[*_`#]+/g, '')
@@ -559,7 +559,7 @@ const AMBIGUOUS_EN_WORDS = new Set([
 
 const INDIC_SCRIPT_RE = /[\u0900-\u0D7F]/;
 
-function prepareTtsInput(rawText, requestedLangCode = 'hi-IN') {
+export function prepareTtsInput(rawText, requestedLangCode = 'hi-IN') {
   const cleaned = naturalizeSpeechText(rawText).slice(0, 2000);
   if (INDIC_SCRIPT_RE.test(cleaned)) {
     return { text: cleaned, languageCode: requestedLangCode };
