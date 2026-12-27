@@ -629,3 +629,97 @@ textarea:focus-visible, input:focus-visible, select:focus-visible, button:focus-
   .run-live-readout strong { font-size: 1.45rem; }
   .kpi-val { font-size: 1.35rem; }
 }
+
+/* ========== AIT BHAI MASCOT AVATAR ========== */
+.ait-header {
+  display: flex;
+  align-items: center;
+  gap: 1.05rem;
+}
+.ait-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+.ait-status-pill {
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 0.22rem 0.62rem;
+  border-radius: 999px;
+  background: #1c1d1f;
+  color: #fff;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.ait-status-pill.speaking {
+  background: var(--ember);
+  color: #fff;
+}
+.ait-avatar-wrap {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.ait-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(216, 91, 56, 0.35);
+  transition: transform 0.25s ease, border-color 0.25s ease;
+}
+.ait-svg {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.16);
+}
+.ait-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: aitBlink 4.6s infinite ease-in-out;
+}
+.ait-mouth {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.ait-avatar-wrap.speaking .ait-ring {
+  border-color: var(--ember);
+  animation: aitRingPulse 1.05s infinite ease-out;
+}
+.ait-avatar-wrap.speaking .ait-mouth {
+  animation: aitTalk 0.28s infinite alternate ease-in-out;
+}
+@keyframes aitBlink {
+  0%, 44%, 48%, 100% { transform: scaleY(1); }
+  46% { transform: scaleY(0.12); }
+}
+@keyframes aitTalk {
+  0% { transform: scaleY(0.85) scaleX(0.96); }
+  100% { transform: scaleY(2.1) scaleX(1.06); }
+}
+@keyframes aitRingPulse {
+  0% { transform: scale(1); opacity: 0.9; }
+  100% { transform: scale(1.22); opacity: 0; }
+}
+.buddy-bubble-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.32rem;
+}
+.ait-mini-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+}
+@media (max-width: 720px) {
+  .ait-avatar-wrap { width: 64px; height: 64px; }
+  .ait-svg { width: 62px; height: 62px; }
+}

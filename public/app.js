@@ -915,16 +915,57 @@ el('formSpeakBtn').addEventListener('click', () => {
   if (state.lastFormAnalysis) speakText(state.lastFormAnalysis, el('formAudio'));
 });
 
-// ========== HINGLISH BUDDY ==========
+// ========== AIT BHAI (STRICT HINGLISH COACH) ==========
+const AIT_MINI_SVG = `
+  <svg class="ait-mini-avatar" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <circle cx="60" cy="60" r="56" fill="#1E1F22" />
+    <rect x="28" y="26" width="64" height="72" rx="30" fill="#E8AE84" />
+    <path d="M28 50C28 31 41 21 60 21C79 21 92 31 92 50V44H28V50Z" fill="#141414" />
+    <rect x="25" y="38" width="70" height="12" rx="6" fill="#D85B38" />
+    <path d="M38 59L54 63" stroke="#141414" stroke-width="5" stroke-linecap="round" />
+    <path d="M82 59L66 63" stroke="#141414" stroke-width="5" stroke-linecap="round" />
+    <circle cx="46" cy="69" r="4.5" fill="#141414" />
+    <circle cx="74" cy="69" r="4.5" fill="#141414" />
+    <path d="M31 75C31 90 42 100 60 100C78 100 89 90 89 75L84 74C82 84 73 91 60 91C47 91 38 84 36 74L31 75Z" fill="#141414" />
+    <rect x="51" y="85" width="18" height="4.5" rx="2.25" fill="#EFEFED" />
+  </svg>`;
+
+function setAitSpeaking(isSpeaking) {
+  const avatar = el('aitBhaiAvatar');
+  const pill = el('aitStatusPill');
+  if (avatar) avatar.classList.toggle('speaking', isSpeaking);
+  if (pill) {
+    pill.classList.toggle('speaking', isSpeaking);
+    pill.textContent = isSpeaking ? 'SPEAKING…' : 'STRICT COACH · ONLINE';
+  }
+}
+
+if (el('buddyAudio')) {
+  el('buddyAudio').addEventListener('play', () => setAitSpeaking(true));
+  el('buddyAudio').addEventListener('pause', () => setAitSpeaking(false));
+  el('buddyAudio').addEventListener('ended', () => setAitSpeaking(false));
+}
+
 function appendBuddyBubble(role, text) {
   const feed = el('buddyMessages');
   const div = document.createElement('div');
   div.className = `bubble ${role === 'user' ? 'bubble-user' : 'bubble-buddy'}`;
-  const label = document.createElement('strong');
-  label.textContent = role === 'user' ? (state.profile?.name || 'You') : 'Akhada Buddy';
+  if (role === 'buddy') {
+    const head = document.createElement('div');
+    head.className = 'buddy-bubble-head';
+    head.innerHTML = AIT_MINI_SVG;
+    const label = document.createElement('strong');
+    label.textContent = 'Ait Bhai';
+    head.appendChild(label);
+    div.appendChild(head);
+  } else {
+    const label = document.createElement('strong');
+    label.textContent = state.profile?.name || 'You';
+    div.appendChild(label);
+  }
   const p = document.createElement('p');
   p.textContent = text;
-  div.append(label, p);
+  div.appendChild(p);
   if (role === 'buddy') {
     const speakBtn = document.createElement('button');
     speakBtn.type = 'button';
