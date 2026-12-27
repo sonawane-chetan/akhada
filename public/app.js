@@ -505,10 +505,10 @@ async function speakText(text, audioEl) {
     body: JSON.stringify({
       text,
       languageCode: state.currentLanguage,
-      speaker: savedVoice.speaker || 'shubh_enhi_companion',
+      speaker: savedVoice.speaker || 'ashwin_en_sports_energetic',
       model: savedVoice.model || 'bulbul:v4-flash',
-      pace: savedVoice.pace || 1.0,
-      temperature: savedVoice.temperature ?? 0.8
+      pace: savedVoice.pace || 1.05,
+      temperature: savedVoice.temperature ?? 0.9
     })
   });
   const data = await res.json();

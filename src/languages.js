@@ -126,13 +126,24 @@ export const BULBUL_V4_COACH_VOICES = [
   {
     id: 'ashwin_en_sports_energetic',
     name: 'Ashwin',
-    subtitle: 'Energetic Sports Coach',
+    subtitle: 'Energetic Hinglish Sports Coach',
     category: 'coach',
     gender: 'male',
-    defaultLang: 'en-IN',
-    vibe: 'Game-day hype & crisp cadence',
+    defaultLang: 'hi-IN',
+    vibe: 'Same high-energy Ashwin sports voice — tuned for Hinglish hype',
     badge: 'Top Pick',
-    sampleScript: 'Come on champ! Chest up, core braced... two more clean reps, and leave everything on the floor!'
+    sampleScript: 'Arre bhai, shabaash! Chest up, core tight... bas do aur clean reps, come on, tu kar lega!'
+  },
+  {
+    id: 'ratan_hi_sports',
+    name: 'Ratan',
+    subtitle: 'Hindi Sports Coach',
+    category: 'coach',
+    gender: 'male',
+    defaultLang: 'hi-IN',
+    vibe: 'Bold, high-energy Indian sports commentary',
+    badge: 'Sports',
+    sampleScript: 'कमाल कर दिया भाई! फ़ॉर्म एकदम सॉलिड है... गहरी सांस लो, कमर सीधी रखो, और अगला सेट पूरी ताक़त से लगाओ!'
   },
   {
     id: 'ashwin_en_sports',

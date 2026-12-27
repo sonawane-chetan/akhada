@@ -518,13 +518,13 @@ function naturalizeSpeechText(raw) {
     .trim();
 }
 
-export async function speakWithBulbul({ text, languageCode = 'hi-IN', speaker, pace = 1.0, model, temperature } = {}) {
+export async function speakWithBulbul({ text, languageCode = 'hi-IN', speaker, pace, model, temperature } = {}) {
   const lang = getLanguageByCode(languageCode);
   const apiKey = getApiKey();
-  const selectedSpeaker = speaker || 'shubh_enhi_companion';
+  const selectedSpeaker = speaker || 'ashwin_en_sports_energetic';
   const selectedModel = model || (selectedSpeaker.includes('_') ? 'bulbul:v4-flash' : 'bulbul:v3');
-  const safePace = Math.min(1.4, Math.max(0.7, Number(pace) || 1.0));
-  const safeTemp = Math.min(1.2, Math.max(0.1, Number.isFinite(Number(temperature)) ? Number(temperature) : 0.8));
+  const safePace = Math.min(1.4, Math.max(0.7, Number.isFinite(Number(pace)) ? Number(pace) : 1.05));
+  const safeTemp = Math.min(1.2, Math.max(0.1, Number.isFinite(Number(temperature)) ? Number(temperature) : 0.9));
   const spokenText = naturalizeSpeechText(text).slice(0, 2000);
 
   if (!apiKey) {

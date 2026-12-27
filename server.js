@@ -158,7 +158,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         ok: true,
         defaultModel: 'bulbul:v4-flash',
-        defaultSpeaker: 'shubh_enhi_companion',
+        defaultSpeaker: 'ashwin_en_sports_energetic',
         coachVoices: BULBUL_V4_COACH_VOICES,
         classicVoices: BULBUL_V3_SPEAKERS,
         speakers: BULBUL_V3_SPEAKERS
