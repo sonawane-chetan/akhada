@@ -446,7 +446,7 @@ function renderCoach(coach) {
   state.lastReply = coach.reply || '';
   el('coachCard').classList.remove('hidden');
   el('coachReply').textContent = state.lastReply;
-  el('coachMeta').textContent = `${coach.product} · ${coach.mode === 'live' ? 'Live' : 'Demo'}`;
+  if (el('coachMeta')) el('coachMeta').textContent = `${coach.product} · ${coach.mode === 'live' ? 'Live' : 'Demo'}`;
   el('translationBox').classList.add('hidden');
   el('ttsAudio').classList.add('hidden');
 }
@@ -463,7 +463,7 @@ el('logForm').addEventListener('submit', async (e) => {
   const message = el('logInput').value.trim();
   if (!message) return;
   el('submitBtn').disabled = true;
-  setStatus('Calling Sarvam 105B + Sarvam Prism…');
+  setStatus('Analyzing your log…');
   try {
     const res = await fetch('/api/coach', {
       method: 'POST',
@@ -574,7 +574,7 @@ function attachMic(btn, onTranscript, onStatus) {
         btn.classList.remove('mic-recording');
         btn.setAttribute('aria-pressed', 'false');
         stream.getTracks().forEach((t) => t.stop());
-        onStatus?.('Transcribing with Saaras…');
+        onStatus?.('Transcribing voice…');
         try {
           const audioBase64 = await blobToBase64(new Blob(chunks, { type: rec.mimeType || 'audio/webm' }));
           const res = await fetch('/api/voice-log', {
@@ -871,7 +871,7 @@ el('simSetBtn').addEventListener('click', () => {
 el('finishSetBtn').addEventListener('click', async () => {
   const durationSec = state.setStartTime ? Math.max(1, Math.floor((Date.now() - state.setStartTime) / 1000)) : 20;
   stopCameraOrSim();
-  el('camStatus').textContent = 'Sending joint stats to Sarvam 105B + Prism for injury-risk review…';
+  el('camStatus').textContent = 'Reviewing your form and joint alignment…';
   el('finishSetBtn').disabled = true;
   try {
     const res = await fetch('/api/form-analyze', {
@@ -930,7 +930,7 @@ function appendBuddyBubble(role, text) {
     speakBtn.type = 'button';
     speakBtn.className = 'btn btn-secondary btn-sm';
     speakBtn.style.marginTop = '0.45rem';
-    speakBtn.textContent = 'Listen (Bulbul)';
+    speakBtn.textContent = 'Listen';
     speakBtn.addEventListener('click', () => speakText(text, el('buddyAudio')));
     div.appendChild(speakBtn);
   }

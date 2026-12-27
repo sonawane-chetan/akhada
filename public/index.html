@@ -61,7 +61,6 @@
     <section id="view-dashboard" class="view active" aria-label="Dashboard">
       <div class="hero-card">
         <div>
-          <p class="eyebrow">SARVAM YEAR-END HACKATHON · RESOLUTION 02</p>
           <h1 id="heroGreeting">Ready to train, Champion?</h1>
           <p id="heroSub" class="hero-sub">Log sets in 10 Indian languages, check your form live with camera joint tracking, and stay consistent with your Hinglish buddy.</p>
           <div class="hero-actions">
@@ -269,7 +268,6 @@
               <h2>Quick Voice &amp; Desi Meal Logger</h2>
               <p class="muted">Speak between sets or log dal, roti, poha, paneer in your mother tongue.</p>
             </div>
-            <span class="chip">Saaras · 105B · Bulbul</span>
           </div>
 
           <form id="logForm" class="stack">
@@ -285,7 +283,7 @@
             <div class="btn-row">
               <button type="button" id="micBtn" class="btn btn-secondary" aria-pressed="false">
                 <span class="mic-dot" aria-hidden="true"></span>
-                <span id="micLabel">Speak Log (Saaras)</span>
+                <span id="micLabel">Speak Log</span>
               </button>
               <button type="submit" id="submitBtn" class="btn btn-primary">Analyze &amp; Coach</button>
             </div>
@@ -295,14 +293,13 @@
           <article id="coachCard" class="result-box hidden">
             <div class="card-head tight">
               <h3>Coach Cue</h3>
-              <span id="coachMeta" class="chip">Sarvam 105B</span>
             </div>
             <p id="coachReply" class="coach-reply"></p>
             <div class="btn-row space-between">
-              <button type="button" id="listenBtn" class="btn btn-secondary btn-sm">Play Audio (Bulbul)</button>
+              <button type="button" id="listenBtn" class="btn btn-secondary btn-sm">Play Audio</button>
               <div class="inline-group">
                 <select id="translateSelect" class="nav-select compact" aria-label="Target translation language"></select>
-                <button type="button" id="translateBtn" class="btn btn-secondary btn-sm">Translate (Mayura)</button>
+                <button type="button" id="translateBtn" class="btn btn-secondary btn-sm">Translate</button>
               </div>
             </div>
             <audio id="ttsAudio" controls class="audio-player hidden"></audio>
@@ -320,7 +317,6 @@
                 <h2>Readiness Meter</h2>
                 <p class="muted">Calibrated decision probabilities</p>
               </div>
-              <span class="chip">Sarvam Prism</span>
             </div>
             <div id="readinessRecommendation" class="callout">Log a set or finish a camera rep check to score today's recovery.</div>
             <div id="probabilityBars" class="prob-list">
@@ -377,7 +373,7 @@
     <section id="view-formcheck" class="view" aria-label="Camera Form Check">
       <div class="section-head">
         <div>
-          <p class="eyebrow">REAL-TIME BIOMECHANICS · MEDIAPIPE POSE + SARVAM 105B &amp; PRISM</p>
+          <p class="eyebrow">REAL-TIME BIOMECHANICS · POSE TRACKING</p>
           <h1>Camera Form Check &amp; Joint Tracker</h1>
           <p class="muted">Tracks live joint coordinates &amp; angles, counts reps, and tells you after your set what went wrong and what injury could happen.</p>
         </div>
@@ -441,12 +437,11 @@
           <div id="formAnalysisCard" class="card analysis-card hidden">
             <div class="card-head tight">
               <h2>Post-Set Analysis (Hinglish)</h2>
-              <span class="chip">Sarvam 105B + Prism</span>
             </div>
             <p id="formAnalysisText" class="coach-reply"></p>
             <div id="formInjuryBox" class="alert hidden"></div>
             <div class="btn-row" style="margin-top:0.75rem;">
-              <button type="button" id="formSpeakBtn" class="btn btn-secondary btn-sm">Hear Buddy Explain (Bulbul)</button>
+              <button type="button" id="formSpeakBtn" class="btn btn-secondary btn-sm">Hear Coach Explain</button>
             </div>
             <audio id="formAudio" controls class="audio-player hidden"></audio>
           </div>
@@ -587,7 +582,6 @@
         <div class="card">
           <div class="card-head tight">
             <h2>Weekly Workout Split</h2>
-            <span class="chip">Sarvam 105B</span>
           </div>
           <div id="workoutSplitList" class="split-list">
             <p class="muted">Click <strong>Generate My Plan</strong> to build your tailored workout split.</p>
@@ -613,10 +607,6 @@
           <p class="eyebrow">YOUR MOTIVATING GYM BRO · ALWAYS IN HINGLISH</p>
           <h1>Akhada Buddy</h1>
           <p class="muted">Feeling tired? Tempted to skip? Talk by voice or text and hear your buddy hype you up.</p>
-        </div>
-        <div class="btn-row">
-          <a href="/voices" class="btn btn-outline btn-sm" style="text-decoration:none;">Choose Voice (37)</a>
-          <span class="chip">Saaras + Sarvam 105B + Bulbul</span>
         </div>
       </div>
 
@@ -785,7 +775,6 @@
 
         <div class="btn-row full-span">
           <button type="submit" class="btn btn-primary">Save Profile &amp; Generate Plan</button>
-          <a href="/voices" class="btn btn-outline" style="text-decoration:none;">Pick Coach Voice (37 Bulbul Voices)</a>
           <button type="button" id="logoutBtn" class="btn btn-secondary">Sign Out</button>
         </div>
         <p id="profileStatus" class="status-line full-span" role="status"></p>
@@ -822,7 +811,7 @@
       <div class="btn-row" style="margin-top:0.5rem;">
         <button type="submit" class="btn btn-primary" style="flex:1;">Continue to Profile</button>
       </div>
-      <p class="muted" style="font-size:0.76rem;text-align:center;margin:0.4rem 0 0;">Stored locally in your browser for instant hackathon demo access.</p>
+      <p class="muted" style="font-size:0.76rem;text-align:center;margin:0.4rem 0 0;">Stored locally on your device for instant access.</p>
     </form>
   </dialog>
 
@@ -839,9 +828,9 @@
   </nav>
 
   <footer class="footer">
-    <strong>AKHADA</strong> · Resolution 02: Hit the Gym · Powered by 5 Sarvam AI APIs (Saaras · Sarvam 105B · Sarvam Prism · Bulbul · Mayura) · 10 Indian Languages
+    <strong>AKHADA</strong> · Your Personal Gym &amp; Fitness Companion
   </footer>
 
-  <script type="module" src="/app.js?v=11"></script>
+  <script type="module" src="/app.js?v=12"></script>
 </body>
 </html>
