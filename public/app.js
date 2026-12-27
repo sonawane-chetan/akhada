@@ -915,7 +915,7 @@ el('formSpeakBtn').addEventListener('click', () => {
   if (state.lastFormAnalysis) speakText(state.lastFormAnalysis, el('formAudio'));
 });
 
-// ========== AIT BHAI (STRICT HINGLISH COACH) ==========
+// ========== AMIT BHAI (STRICT HINGLISH COACH) ==========
 const AIT_MINI_SVG = `
   <svg class="ait-mini-avatar" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <circle cx="60" cy="60" r="56" fill="#1E1F22" />
@@ -955,7 +955,7 @@ function appendBuddyBubble(role, text) {
     head.className = 'buddy-bubble-head';
     head.innerHTML = AIT_MINI_SVG;
     const label = document.createElement('strong');
-    label.textContent = 'Ait Bhai';
+    label.textContent = 'Amit Bhai';
     head.appendChild(label);
     div.appendChild(head);
   } else {
