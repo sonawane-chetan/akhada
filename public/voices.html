@@ -7,47 +7,194 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=7" />
   <style>
-    .studio-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1.25rem; }
-    .controls-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr); gap: 1rem; align-items: start; }
-    .filter-bar { display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: center; justify-content: space-between; margin: 1.25rem 0 1rem; }
-    .search-box { max-width: 280px; background: #fff; border: 1px solid var(--border); border-radius: 999px; padding: 0.52rem 1rem; }
-    .voices-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 0.9rem; }
+    :root {
+      --bg: #efefed;
+      --surface: #ffffff;
+      --surface-2: #e7e7e4;
+      --border: rgba(20, 20, 20, 0.08);
+      --text: #141414;
+      --muted: #6e6e73;
+      --ember: #d85b38;
+      --ember-hover: #c34d2c;
+      --teal: #0d9488;
+      --radius: 22px;
+      --shadow: 0 8px 26px rgba(0, 0, 0, 0.05);
+      --shadow-lg: 0 18px 40px rgba(0, 0, 0, 0.09);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+    /* Navbar */
+    .navbar {
+      position: sticky; top: 0; z-index: 40;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 0.75rem; padding: 0.85rem 1.4rem;
+      background: rgba(239, 239, 237, 0.9); backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-brand { display: flex; align-items: center; gap: 0.65rem; }
+    .brand-mark {
+      width: 40px; height: 40px; border-radius: 50%;
+      background: var(--ember); color: #fff; font-weight: 800; font-size: 1.25rem;
+      display: grid; place-items: center; box-shadow: 0 6px 18px rgba(216, 91, 56, 0.34);
+    }
+    .brand-title { display: block; font-weight: 800; font-size: 1.02rem; letter-spacing: 0.04em; line-height: 1.1; }
+    .brand-tag { display: block; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.12em; color: var(--ember); }
+    .nav-right { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+
+    .user-pill {
+      display: inline-flex; align-items: center; gap: 0.55rem; height: 40px;
+      padding: 4px 14px 4px 5px; border-radius: 999px;
+      background: #fff; border: 1px solid var(--border); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+      font-size: 0.82rem; font-weight: 700;
+    }
+    .user-avatar {
+      width: 30px; height: 30px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--ember), #e8724e); color: #fff;
+      font-size: 0.82rem; font-weight: 800; display: grid; place-items: center;
+    }
+
+    /* Layout */
+    .container { max-width: 1200px; margin: 0 auto; padding: 1.5rem 1.25rem 7.5rem; }
+    .eyebrow { margin: 0; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.14em; color: var(--ember); }
+    h1 { margin: 0.18rem 0 0.35rem; font-size: clamp(1.65rem, 3vw, 2.15rem); font-weight: 800; letter-spacing: -0.03em; }
+    .muted { color: var(--muted); font-size: 0.9rem; margin: 0; }
+
+    .hero-strip {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+    .origin-note {
+      font-size: 0.74rem; font-weight: 700; padding: 0.35rem 0.8rem; border-radius: 999px;
+      background: #dcfce7; color: #166534; border: 1px solid #bbf7d0;
+    }
+    .origin-note.remote { background: #fef3c7; color: #92400e; border-color: #fde68a; }
+
+    .card {
+      background: var(--surface); border-radius: var(--radius); padding: 1.35rem;
+      box-shadow: var(--shadow);
+    }
+    .controls-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(260px, 1fr); gap: 1.15rem; align-items: start; }
+    .stack { display: grid; gap: 0.75rem; }
+    .field { display: grid; gap: 0.35rem; font-size: 0.82rem; font-weight: 700; color: var(--muted); }
+    textarea, select, input[type="search"] {
+      width: 100%; font: inherit; color: var(--text); background: var(--surface-2);
+      border: 1px solid transparent; border-radius: 16px; padding: 0.75rem 0.95rem;
+    }
+    textarea { resize: vertical; }
+    textarea:focus-visible, select:focus-visible, input:focus-visible, button:focus-visible, a:focus-visible {
+      outline: 2px solid var(--ember); outline-offset: 2px;
+    }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+    .quick-pill {
+      border: 0; background: var(--surface-2); color: var(--text);
+      border-radius: 999px; padding: 0.4rem 0.88rem; font: inherit; font-size: 0.78rem; font-weight: 600;
+      cursor: pointer; transition: all 0.14s ease;
+    }
+    .quick-pill:hover, .quick-pill.active { background: var(--ember); color: #fff; }
+
+    .pace-row { display: flex; align-items: center; gap: 0.75rem; }
+    .pace-row input[type="range"] { flex: 1; accent-color: var(--ember); cursor: pointer; }
+    .status-line { font-size: 0.8rem; color: var(--muted); min-height: 1.2rem; margin: 0; }
+    .status-line.error { color: #b91c1c; font-weight: 600; }
+    .status-line.ok { color: #15803d; font-weight: 600; }
+
+    /* Filters */
+    .filter-bar {
+      display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+      margin: 1.35rem 0 1rem;
+    }
+    .segmented { display: inline-flex; flex-wrap: wrap; background: #2f3033; padding: 0.3rem; border-radius: 999px; gap: 0.2rem; }
+    .seg-btn {
+      border: 0; background: transparent; color: #d4d4d8;
+      padding: 0.44rem 0.92rem; border-radius: 999px;
+      font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; transition: all 0.16s ease;
+    }
+    .seg-btn:hover { color: #fff; }
+    .seg-btn.active { background: #fff; color: #141414; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16); }
+    .search-box { max-width: 290px; background: #fff; border: 1px solid var(--border); border-radius: 999px; padding: 0.54rem 1.05rem; box-shadow: 0 4px 12px rgba(0,0,0,0.03); }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+      border-radius: 999px; border: 1px solid transparent; padding: 0.58rem 1.05rem;
+      font: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer; text-decoration: none;
+      transition: all 0.15s ease;
+    }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-primary { background: var(--ember); color: #fff; box-shadow: 0 6px 14px rgba(216, 91, 56, 0.24); }
+    .btn-primary:hover:not(:disabled) { background: var(--ember-hover); }
+    .btn-secondary { background: var(--surface-2); color: var(--text); }
+    .btn-secondary:hover:not(:disabled) { background: #dadad6; }
+    .btn-dark { background: #141414; color: #fff; }
+    .btn-dark:hover:not(:disabled) { background: #27272a; }
+    .btn-teal { background: var(--teal); color: #fff; }
+
+    /* Voices Grid */
+    .voices-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(252px, 1fr)); gap: 0.95rem; }
     .voice-card {
-      background: #fff; border-radius: 20px; padding: 1rem 1.05rem;
+      background: #fff; border-radius: 22px; padding: 1.08rem 1.12rem;
       box-shadow: var(--shadow); border: 2px solid transparent;
-      display: flex; flex-direction: column; gap: 0.75rem;
+      display: flex; flex-direction: column; gap: 0.85rem;
       transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
     }
     .voice-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
-    .voice-card.selected { border-color: var(--ember); background: #fffaf8; }
-    .voice-card.playing { border-color: #0d9488; }
-    .voice-head { display: flex; align-items: center; gap: 0.7rem; }
+    .voice-card.selected { border-color: var(--ember); background: #fffaf7; }
+    .voice-card.playing { border-color: var(--teal); background: #f2fbfa; }
+
+    .voice-head { display: flex; align-items: center; gap: 0.75rem; }
     .v-avatar {
-      width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0;
-      display: grid; place-items: center; font-weight: 800; font-size: 1rem; color: #fff;
-      background: linear-gradient(135deg, #2f3033, #141414);
+      width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
+      display: grid; place-items: center; font-weight: 800; font-size: 1.05rem; color: #fff;
     }
-    .voice-card.female .v-avatar { background: linear-gradient(135deg, var(--ember), #e8724e); }
-    .voice-card.male .v-avatar { background: linear-gradient(135deg, #0d9488, #0f766e); }
-    .voice-meta h3 { margin: 0; font-size: 0.98rem; font-weight: 800; color: var(--text); }
-    .voice-meta span { font-size: 0.72rem; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+    .voice-card.female .v-avatar { background: linear-gradient(135deg, #df6440, #c84f2d); }
+    .voice-card.male .v-avatar { background: linear-gradient(135deg, #14b8a6, #0f766e); }
+
+    .voice-meta { flex: 1; min-width: 0; }
+    .voice-meta h3 { margin: 0; font-size: 0.98rem; font-weight: 800; display: flex; align-items: center; gap: 0.35rem; }
+    .pick-badge { font-size: 0.62rem; font-weight: 800; padding: 0.14rem 0.48rem; border-radius: 999px; background: #fef3c7; color: #92400e; letter-spacing: 0.04em; }
+    .voice-meta span { font-size: 0.72rem; color: var(--muted); font-family: 'JetBrains Mono', monospace; display: block; margin-top: 0.1rem; }
+
+    /* Animated Equalizer */
+    .eq { display: inline-flex; align-items: flex-end; gap: 2.5px; height: 18px; margin-left: auto; opacity: 0; transition: opacity 0.2s; }
+    .voice-card.playing .eq { opacity: 1; }
+    .eq i { display: block; width: 3px; border-radius: 3px; background: var(--teal); animation: bounce 0.75s infinite ease-in-out; }
+    .eq i:nth-child(1) { height: 7px; animation-delay: 0s; }
+    .eq i:nth-child(2) { height: 16px; animation-delay: 0.16s; }
+    .eq i:nth-child(3) { height: 10px; animation-delay: 0.32s; }
+    .eq i:nth-child(4) { height: 14px; animation-delay: 0.48s; }
+    @keyframes bounce { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+
     .voice-actions { display: flex; gap: 0.45rem; margin-top: auto; }
-    .voice-actions .btn { flex: 1; padding: 0.46rem 0.6rem; font-size: 0.78rem; }
-    .pace-row { display: flex; align-items: center; gap: 0.75rem; }
-    .pace-row input[type="range"] { flex: 1; accent-color: var(--ember); }
+    .voice-actions .btn { flex: 1; padding: 0.5rem 0.6rem; font-size: 0.78rem; }
+
+    /* Sticky Studio Player */
     .sticky-player {
-      position: sticky; bottom: 14px; z-index: 40; margin-top: 1.5rem;
-      background: #2f3033; color: #fff; border-radius: 22px; padding: 0.85rem 1.2rem;
+      position: fixed; bottom: 14px; left: 16px; right: 16px; max-width: 1168px; margin: 0 auto; z-index: 50;
+      background: #2f3033; color: #fff; border-radius: 999px; padding: 0.68rem 1rem 0.68rem 1.25rem;
       display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem;
-      box-shadow: 0 16px 36px rgba(0,0,0,0.24);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.28);
     }
-    .sticky-player audio { flex: 1; min-width: 220px; height: 36px; }
-    .sticky-meta { min-width: 170px; }
-    .sticky-meta strong { display: block; font-size: 0.9rem; }
-    .sticky-meta span { font-size: 0.74rem; color: #d4d4d8; }
-    @media (max-width: 820px) { .controls-grid { grid-template-columns: 1fr; } .search-box { max-width: 100%; } }
+    .sticky-meta { min-width: 165px; }
+    .sticky-meta strong { display: block; font-size: 0.88rem; }
+    .sticky-meta span { font-size: 0.72rem; color: #d4d4d8; }
+    .sticky-player audio { flex: 1; min-width: 220px; height: 36px; border-radius: 999px; }
+
+    @media (max-width: 820px) {
+      .controls-grid { grid-template-columns: 1fr; }
+      .search-box { max-width: 100%; }
+      .sticky-player { border-radius: 24px; padding: 0.85rem 1rem; }
+      .container { padding-bottom: 10rem; }
+    }
   </style>
 </head>
 <body>
@@ -60,27 +207,28 @@
       </div>
     </div>
     <div class="nav-right">
-      <span id="selectedBadge" class="user-pill" style="cursor:default;">
+      <span id="selectedBadge" class="user-pill">
         <span class="user-avatar" id="selAvatar">P</span>
-        <span id="selText">Active: priya (1.0x)</span>
+        <span id="selText">Active: priya (1.00x)</span>
       </span>
-      <a href="/" class="btn btn-volt btn-sm" style="text-decoration:none;">← Back to Akhada</a>
+      <a href="/" id="backLink" class="btn btn-dark">← Back to Akhada</a>
     </div>
   </header>
 
   <main class="container">
-    <div class="studio-top">
+    <div class="hero-strip">
       <div>
-        <p class="eyebrow">SARVAM BULBUL v3 · 37 VOICES</p>
-        <h1 style="margin:0.15rem 0 0;font-size:1.85rem;font-weight:800;letter-spacing:-0.03em;">Test &amp; Pick Your Coach Voice</h1>
-        <p class="muted">Play any voice live with your own text, tweak language &amp; speed, then click <strong>Use Voice</strong> to make it your Akhada coach across the entire app.</p>
+        <p class="eyebrow">SARVAM BULBUL v3 · 37 LIVE VOICES</p>
+        <h1>Test &amp; Pick Your Coach Voice</h1>
+        <p class="muted">Play any voice live with your own script, tweak language &amp; speed, then tap <strong>Use Voice</strong> to lock it in across Akhada.</p>
       </div>
+      <span id="apiOriginBadge" class="origin-note">Live API Ready</span>
     </div>
 
     <div class="card controls-grid">
       <div class="stack">
         <label class="field">
-          <span>Test Script (spoken by whichever voice you play)</span>
+          <span>Test Script (spoken aloud by any voice you click)</span>
           <textarea id="sampleText" rows="3">Arre bhai, shabaash! 3 set squats solid lagaye, bas chest upright rakhna aur 90 second rest le lo.</textarea>
         </label>
         <div class="chip-row">
@@ -93,7 +241,7 @@
       <div class="stack">
         <label class="field">
           <span>Language</span>
-          <select id="voiceLang" style="background:var(--surface-2);padding:0.65rem 0.85rem;border-radius:14px;"></select>
+          <select id="voiceLang"></select>
         </label>
         <div class="field">
           <span>Speaking Pace: <strong id="paceLabel" class="mono" style="color:var(--ember);">1.00x</strong></span>
@@ -103,199 +251,341 @@
             <span class="muted" style="font-size:0.74rem;">1.3x</span>
           </div>
         </div>
-        <p id="studioStatus" class="status-line" style="margin:0;"></p>
+        <p id="studioStatus" class="status-line">Cached locally — re-playing a tested voice is instant!</p>
       </div>
     </div>
 
     <div class="filter-bar">
       <div class="segmented" role="group" aria-label="Filter voices">
         <button type="button" class="seg-btn active" data-filter="all">All (37)</button>
+        <button type="button" class="seg-btn" data-filter="top">Top Gym Picks</button>
         <button type="button" class="seg-btn" data-filter="female">Female</button>
         <button type="button" class="seg-btn" data-filter="male">Male</button>
       </div>
-      <input id="voiceSearch" class="search-box" type="search" placeholder="Search voice (e.g. aditya, kabir, ritu)…" />
+      <input id="voiceSearch" class="search-box" type="search" placeholder="Search voice (e.g. kabir, aditya, ritu)…" />
     </div>
 
     <div id="voicesGrid" class="voices-grid" aria-live="polite"></div>
-
-    <div class="sticky-player">
-      <div class="sticky-meta">
-        <strong id="playerTitle">Click ▶ Play on any voice</strong>
-        <span id="playerSub">Audio plays live via Bulbul v3</span>
-      </div>
-      <audio id="studioAudio" controls></audio>
-      <a href="/" class="btn btn-primary btn-sm" style="text-decoration:none;">Done · Use in App</a>
-    </div>
   </main>
 
-  <script type="module">
-    const VOICE_KEY = 'akhada_voice_v2';
-    const PRESETS = {
-      hinglish: 'Arre bhai, shabaash! 3 set squats solid lagaye, bas chest upright rakhna aur 90 second rest le lo.',
-      hindi: 'नमस्ते! आज का वर्कआउट बहुत बढ़िया रहा। अपनी पीठ सीधी रखें और सेट के बाद नब्बे सेकंड आराम करें।',
-      english: 'Great set! Keep your core braced, lower smoothly for two seconds, and grab a ninety second rest before your next round.'
-    };
+  <div class="sticky-player">
+    <div class="sticky-meta">
+      <strong id="playerTitle">Tap ▶ Play on any voice</strong>
+      <span id="playerSub">Live audio powered by Bulbul v3</span>
+    </div>
+    <audio id="studioAudio" controls></audio>
+    <a href="/" id="doneLink" class="btn btn-primary">Done · Use Voice</a>
+  </div>
 
-    const el = (id) => document.getElementById(id);
-    let speakers = [];
-    let activeFilter = 'all';
-    let playingId = null;
-    let saved = { speaker: 'priya', pace: 1.0 };
+  <script>
+    (function () {
+      const VOICE_KEY = 'akhada_voice_v2';
+      const IS_FILE = window.location.protocol === 'file:';
+      const API_BASE = IS_FILE ? 'https://akhada.code-host.online' : '';
+      const APP_HOME = IS_FILE ? 'https://akhada.code-host.online/' : '/';
 
-    try {
-      const raw = localStorage.getItem(VOICE_KEY);
-      if (raw) saved = { ...saved, ...JSON.parse(raw) };
-    } catch {}
+      const TOP_PICKS = ['aditya', 'kabir', 'rohan', 'priya', 'ritu', 'simran', 'sunny', 'dev'];
 
-    el('paceSlider').value = saved.pace;
-    el('paceLabel').textContent = `${Number(saved.pace).toFixed(2)}x`;
+      const FALLBACK_SPEAKERS = [
+        { id: 'shubh', name: 'Shubh', group: 'male', tag: 'Default' },
+        { id: 'aditya', name: 'Aditya', group: 'male', tag: 'Clear' },
+        { id: 'ritu', name: 'Ritu', group: 'female', tag: 'Warm' },
+        { id: 'priya', name: 'Priya', group: 'female', tag: 'Friendly' },
+        { id: 'neha', name: 'Neha', group: 'female', tag: 'Calm' },
+        { id: 'rahul', name: 'Rahul', group: 'male', tag: 'Coach' },
+        { id: 'pooja', name: 'Pooja', group: 'female', tag: 'Bright' },
+        { id: 'rohan', name: 'Rohan', group: 'male', tag: 'Energetic' },
+        { id: 'simran', name: 'Simran', group: 'female', tag: 'Expressive' },
+        { id: 'kavya', name: 'Kavya', group: 'female', tag: 'Crisp' },
+        { id: 'amit', name: 'Amit', group: 'male', tag: 'Steady' },
+        { id: 'dev', name: 'Dev', group: 'male', tag: 'Deep' },
+        { id: 'ishita', name: 'Ishita', group: 'female', tag: 'Natural' },
+        { id: 'shreya', name: 'Shreya', group: 'female', tag: 'Conversational' },
+        { id: 'ratan', name: 'Ratan', group: 'male', tag: 'Bold' },
+        { id: 'varun', name: 'Varun', group: 'male', tag: 'Upbeat' },
+        { id: 'manan', name: 'Manan', group: 'male', tag: 'Smooth' },
+        { id: 'sumit', name: 'Sumit', group: 'male', tag: 'Casual' },
+        { id: 'roopa', name: 'Roopa', group: 'female', tag: 'Soft' },
+        { id: 'kabir', name: 'Kabir', group: 'male', tag: 'Strong' },
+        { id: 'aayan', name: 'Aayan', group: 'male', tag: 'Modern' },
+        { id: 'ashutosh', name: 'Ashutosh', group: 'male', tag: 'Balanced' },
+        { id: 'advait', name: 'Advait', group: 'male', tag: 'Youthful' },
+        { id: 'amelia', name: 'Amelia', group: 'female', tag: 'Global' },
+        { id: 'sophia', name: 'Sophia', group: 'female', tag: 'Global' },
+        { id: 'anand', name: 'Anand', group: 'male', tag: 'Composed' },
+        { id: 'tanya', name: 'Tanya', group: 'female', tag: 'Lively' },
+        { id: 'tarun', name: 'Tarun', group: 'male', tag: 'Direct' },
+        { id: 'sunny', name: 'Sunny', group: 'male', tag: 'Hype' },
+        { id: 'mani', name: 'Mani', group: 'male', tag: 'Grounded' },
+        { id: 'gokul', name: 'Gokul', group: 'male', tag: 'Warm' },
+        { id: 'vijay', name: 'Vijay', group: 'male', tag: 'Confident' },
+        { id: 'shruti', name: 'Shruti', group: 'female', tag: 'Clear' },
+        { id: 'suhani', name: 'Suhani', group: 'female', tag: 'Cheerful' },
+        { id: 'mohit', name: 'Mohit', group: 'male', tag: 'Neutral' },
+        { id: 'kavitha', name: 'Kavitha', group: 'female', tag: 'Gentle' },
+        { id: 'rehan', name: 'Rehan', group: 'male', tag: 'Relaxed' }
+      ];
 
-    function updateSelectedBadge() {
-      el('selAvatar').textContent = (saved.speaker || 'p')[0].toUpperCase();
-      el('selText').textContent = `Active: ${saved.speaker} (${Number(saved.pace).toFixed(2)}x)`;
-    }
-    updateSelectedBadge();
+      const FALLBACK_LANGS = [
+        { code: 'hi-IN', name: 'Hindi', nativeName: 'हिन्दी' },
+        { code: 'en-IN', name: 'English (India)', nativeName: 'English' },
+        { code: 'ta-IN', name: 'Tamil', nativeName: 'தமிழ்' },
+        { code: 'te-IN', name: 'Telugu', nativeName: 'తెలుగు' },
+        { code: 'kn-IN', name: 'Kannada', nativeName: 'ಕನ್ನಡ' },
+        { code: 'ml-IN', name: 'Malayalam', nativeName: 'മലയാളം' },
+        { code: 'mr-IN', name: 'Marathi', nativeName: 'मराठी' },
+        { code: 'bn-IN', name: 'Bengali', nativeName: 'বাংলা' },
+        { code: 'gu-IN', name: 'Gujarati', nativeName: 'ગુજરાતી' },
+        { code: 'pa-IN', name: 'Punjabi', nativeName: 'ਪੰਜਾਬੀ' },
+        { code: 'od-IN', name: 'Odia', nativeName: 'ଓଡ଼ିଆ' }
+      ];
 
-    function renderGrid() {
-      const q = el('voiceSearch').value.trim().toLowerCase();
-      const filtered = speakers.filter((s) => {
-        if (activeFilter !== 'all' && s.group !== activeFilter) return false;
-        if (q && !s.name.toLowerCase().includes(q) && !s.id.toLowerCase().includes(q) && !(s.tag || '').toLowerCase().includes(q)) return false;
-        return true;
-      });
+      const PRESETS = {
+        hinglish: 'Arre bhai, shabaash! 3 set squats solid lagaye, bas chest upright rakhna aur 90 second rest le lo.',
+        hindi: 'नमस्ते! आज का वर्कआउट बहुत बढ़िया रहा। अपनी पीठ सीधी रखें और सेट के बाद नब्बे सेकंड आराम करें।',
+        english: 'Great set! Keep your core braced, lower smoothly for two seconds, and take a ninety second rest before your next round.'
+      };
 
-      const grid = el('voicesGrid');
-      grid.textContent = '';
-      for (const s of filtered) {
-        const isSelected = saved.speaker === s.id;
-        const isPlaying = playingId === s.id;
-        const card = document.createElement('article');
-        card.className = `voice-card ${s.group} ${isSelected ? 'selected' : ''} ${isPlaying ? 'playing' : ''}`;
+      const el = (id) => document.getElementById(id);
+      const audioEl = el('studioAudio');
+      const audioCache = new Map();
 
-        card.innerHTML = `
-          <div class="voice-head">
-            <div class="v-avatar">${s.name[0]}</div>
-            <div class="voice-meta">
-              <h3>${s.name} ${isSelected ? '✓' : ''}</h3>
-              <span>${s.id} · ${s.group} · ${s.tag || 'v3'}</span>
-            </div>
-          </div>
-          <div class="voice-actions">
-            <button type="button" class="btn btn-secondary btn-play" data-id="${s.id}">${isPlaying ? '⏳ Loading…' : '▶ Test Voice'}</button>
-            <button type="button" class="btn ${isSelected ? 'btn-volt' : 'btn-primary'} btn-use" data-id="${s.id}">${isSelected ? 'Selected' : 'Use Voice'}</button>
-          </div>
-        `;
-        grid.appendChild(card);
+      let speakers = FALLBACK_SPEAKERS.slice();
+      let activeFilter = 'all';
+      let loadingId = null;
+      let playingId = null;
+      let saved = { speaker: 'priya', pace: 1.0 };
+
+      el('backLink').href = APP_HOME;
+      el('doneLink').href = APP_HOME;
+      if (IS_FILE) {
+        const badge = el('apiOriginBadge');
+        badge.textContent = 'File Preview → Live API';
+        badge.classList.add('remote');
       }
 
-      grid.querySelectorAll('.btn-play').forEach((btn) => {
-        btn.addEventListener('click', () => testVoice(btn.dataset.id, btn));
+      try {
+        const raw = localStorage.getItem(VOICE_KEY);
+        if (raw) saved = Object.assign(saved, JSON.parse(raw));
+      } catch (e) {}
+
+      el('paceSlider').value = saved.pace;
+      el('paceLabel').textContent = Number(saved.pace).toFixed(2) + 'x';
+
+      function setStatus(msg, cls) {
+        const s = el('studioStatus');
+        s.textContent = msg;
+        s.className = 'status-line' + (cls ? ' ' + cls : '');
+      }
+
+      function updateSelectedBadge() {
+        el('selAvatar').textContent = (saved.speaker || 'p')[0].toUpperCase();
+        el('selText').textContent = 'Active: ' + saved.speaker + ' (' + Number(saved.pace).toFixed(2) + 'x)';
+      }
+
+      function populateLanguages(langs) {
+        const sel = el('voiceLang');
+        const current = sel.value || 'hi-IN';
+        sel.textContent = '';
+        langs.forEach(function (l) {
+          const o = document.createElement('option');
+          o.value = l.code;
+          o.textContent = l.nativeName + ' · ' + l.name;
+          sel.appendChild(o);
+        });
+        sel.value = langs.some((l) => l.code === current) ? current : 'hi-IN';
+      }
+
+      function updateFilterCounts() {
+        const fCount = speakers.filter((s) => s.group === 'female').length;
+        const mCount = speakers.filter((s) => s.group === 'male').length;
+        document.querySelector('[data-filter="all"]').textContent = 'All (' + speakers.length + ')';
+        document.querySelector('[data-filter="female"]').textContent = 'Female (' + fCount + ')';
+        document.querySelector('[data-filter="male"]').textContent = 'Male (' + mCount + ')';
+      }
+
+      function renderGrid() {
+        const q = el('voiceSearch').value.trim().toLowerCase();
+        const filtered = speakers.filter(function (s) {
+          if (activeFilter === 'top' && TOP_PICKS.indexOf(s.id) === -1) return false;
+          if ((activeFilter === 'female' || activeFilter === 'male') && s.group !== activeFilter) return false;
+          if (q && s.name.toLowerCase().indexOf(q) === -1 && s.id.toLowerCase().indexOf(q) === -1 && (s.tag || '').toLowerCase().indexOf(q) === -1) return false;
+          return true;
+        });
+
+        const grid = el('voicesGrid');
+        grid.textContent = '';
+
+        filtered.forEach(function (s) {
+          const isSelected = saved.speaker === s.id;
+          const isLoading = loadingId === s.id;
+          const isPlaying = playingId === s.id;
+          const isTop = TOP_PICKS.indexOf(s.id) !== -1;
+
+          const card = document.createElement('article');
+          card.className = 'voice-card ' + s.group + (isSelected ? ' selected' : '') + (isPlaying ? ' playing' : '');
+
+          const playLabel = isLoading ? 'Loading…' : (isPlaying ? '❚❚ Pause' : '▶ Play');
+          card.innerHTML =
+            '<div class="voice-head">' +
+              '<div class="v-avatar">' + s.name[0] + '</div>' +
+              '<div class="voice-meta">' +
+                '<h3>' + s.name + (isTop ? ' <span class="pick-badge">TOP</span>' : '') + (isSelected ? ' ✓' : '') + '</h3>' +
+                '<span>' + s.id + ' · ' + s.group + ' · ' + (s.tag || 'v3') + '</span>' +
+              '</div>' +
+              '<div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' +
+            '</div>' +
+            '<div class="voice-actions">' +
+              '<button type="button" class="btn ' + (isPlaying ? 'btn-teal' : 'btn-secondary') + ' btn-play" data-id="' + s.id + '"' + (isLoading ? ' disabled' : '') + '>' + playLabel + '</button>' +
+              '<button type="button" class="btn ' + (isSelected ? 'btn-dark' : 'btn-primary') + ' btn-use" data-id="' + s.id + '">' + (isSelected ? 'Selected' : 'Use Voice') + '</button>' +
+            '</div>';
+
+          grid.appendChild(card);
+        });
+
+        grid.querySelectorAll('.btn-play').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const id = btn.dataset.id;
+            if (playingId === id && !audioEl.paused) {
+              audioEl.pause();
+              playingId = null;
+              renderGrid();
+              return;
+            }
+            testVoice(id);
+          });
+        });
+
+        grid.querySelectorAll('.btn-use').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            saved = { speaker: btn.dataset.id, pace: Number(el('paceSlider').value) || 1.0 };
+            try { localStorage.setItem(VOICE_KEY, JSON.stringify(saved)); } catch (e) {}
+            updateSelectedBadge();
+            setStatus('Saved "' + saved.speaker + '" (' + saved.pace.toFixed(2) + 'x) as your Akhada coach voice!', 'ok');
+            renderGrid();
+          });
+        });
+      }
+
+      audioEl.addEventListener('ended', function () {
+        playingId = null;
+        renderGrid();
       });
-      grid.querySelectorAll('.btn-use').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          saved = { speaker: btn.dataset.id, pace: Number(el('paceSlider').value) || 1.0 };
-          localStorage.setItem(VOICE_KEY, JSON.stringify(saved));
-          updateSelectedBadge();
-          el('studioStatus').textContent = `Saved "${saved.speaker}" (${saved.pace.toFixed(2)}x) as your Akhada coach voice!`;
+
+      audioEl.addEventListener('pause', function () {
+        if (!loadingId) {
+          playingId = null;
+          renderGrid();
+        }
+      });
+
+      async function playBase64(b64, mime, speakerId, languageCode, pace, fromCache) {
+        audioEl.src = 'data:' + (mime || 'audio/wav') + ';base64,' + b64;
+        playingId = speakerId;
+        loadingId = null;
+        el('playerTitle').textContent = 'Playing: ' + speakerId + (fromCache ? ' (cached)' : '');
+        el('playerSub').textContent = languageCode + ' · ' + pace.toFixed(2) + 'x pace · Bulbul v3';
+        setStatus('Playing "' + speakerId + '" live via Bulbul v3' + (fromCache ? ' (instant cache)' : '') + '!', 'ok');
+        renderGrid();
+        try {
+          await audioEl.play();
+        } catch (err) {
+          setStatus('Audio ready — click Play on the bottom player bar.', 'ok');
+        }
+      }
+
+      async function testVoice(speakerId) {
+        const text = el('sampleText').value.trim();
+        if (!text) return setStatus('Enter a short test script first.', 'error');
+        const languageCode = el('voiceLang').value || 'hi-IN';
+        const pace = Number(el('paceSlider').value) || 1.0;
+        const cacheKey = [speakerId, languageCode, pace.toFixed(2), text].join('|');
+
+        if (audioCache.has(cacheKey)) {
+          const hit = audioCache.get(cacheKey);
+          return playBase64(hit.b64, hit.mime, speakerId, languageCode, pace, true);
+        }
+
+        loadingId = speakerId;
+        playingId = null;
+        el('playerTitle').textContent = 'Generating: ' + speakerId + '…';
+        el('playerSub').textContent = languageCode + ' · ' + pace.toFixed(2) + 'x pace';
+        setStatus('Calling Bulbul v3 for "' + speakerId + '"…');
+        renderGrid();
+
+        try {
+          const res = await fetch(API_BASE + '/api/speak', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: text, languageCode: languageCode, speaker: speakerId, pace: pace })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
+
+          if (data.speech && data.speech.audioBase64) {
+            const b64 = data.speech.audioBase64;
+            const mime = data.speech.mimeType || 'audio/wav';
+            audioCache.set(cacheKey, { b64: b64, mime: mime });
+            await playBase64(b64, mime, speakerId, languageCode, pace, false);
+          } else {
+            throw new Error('No audio returned by server.');
+          }
+        } catch (err) {
+          loadingId = null;
+          playingId = null;
+          el('playerTitle').textContent = 'Could not play: ' + speakerId;
+          setStatus('Error: ' + err.message, 'error');
+          renderGrid();
+        }
+      }
+
+      document.querySelectorAll('[data-preset]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          const k = b.dataset.preset;
+          el('sampleText').value = PRESETS[k];
+          el('voiceLang').value = k === 'english' ? 'en-IN' : 'hi-IN';
+        });
+      });
+
+      document.querySelectorAll('[data-filter]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          activeFilter = b.dataset.filter;
+          document.querySelectorAll('[data-filter]').forEach((x) => x.classList.remove('active'));
+          b.classList.add('active');
           renderGrid();
         });
       });
-    }
 
-    async function testVoice(speakerId, btn) {
-      const text = el('sampleText').value.trim();
-      if (!text) return;
-      const languageCode = el('voiceLang').value;
-      const pace = Number(el('paceSlider').value) || 1.0;
-
-      playingId = speakerId;
-      btn.disabled = true;
-      btn.textContent = '⏳ Generating…';
-      el('playerTitle').textContent = `Generating: ${speakerId}`;
-      el('playerSub').textContent = `${languageCode} · ${pace.toFixed(2)}x pace`;
-      el('studioStatus').textContent = `Calling Bulbul v3 with speaker "${speakerId}"…`;
-
-      try {
-        const res = await fetch('/api/speak', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text, languageCode, speaker: speakerId, pace })
-        });
-        const data = await res.json();
-        if (!res.ok || !data.ok) throw new Error(data.error || 'TTS failed');
-
-        if (data.speech?.audioBase64) {
-          const audio = el('studioAudio');
-          audio.src = `data:${data.speech.mimeType || 'audio/wav'};base64,${data.speech.audioBase64}`;
-          await audio.play().catch(() => {});
-          el('playerTitle').textContent = `Playing: ${speakerId}`;
-          el('studioStatus').textContent = `Playing "${speakerId}" live via Bulbul v3!`;
-        } else if ('speechSynthesis' in window) {
-          window.speechSynthesis.cancel();
-          const u = new SpeechSynthesisUtterance(text);
-          u.lang = languageCode;
-          u.rate = pace;
-          window.speechSynthesis.speak(u);
-          el('playerTitle').textContent = `Preview (browser fallback): ${speakerId}`;
-          el('studioStatus').textContent = 'Demo mode — add SARVAM_API_KEY in .env for real Bulbul v3 voices.';
-        }
-      } catch (err) {
-        el('studioStatus').textContent = `Error testing "${speakerId}": ${err.message}`;
-        el('playerTitle').textContent = `Failed: ${speakerId}`;
-      } finally {
-        playingId = null;
-        renderGrid();
-      }
-    }
-
-    document.querySelectorAll('[data-preset]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const k = b.dataset.preset;
-        el('sampleText').value = PRESETS[k];
-        if (k === 'english') el('voiceLang').value = 'en-IN';
-        else el('voiceLang').value = 'hi-IN';
+      el('voiceSearch').addEventListener('input', renderGrid);
+      el('paceSlider').addEventListener('input', function () {
+        const p = Number(el('paceSlider').value);
+        el('paceLabel').textContent = p.toFixed(2) + 'x';
+        saved.pace = p;
+        updateSelectedBadge();
       });
-    });
 
-    document.querySelectorAll('[data-filter]').forEach((b) => {
-      b.addEventListener('click', () => {
-        activeFilter = b.dataset.filter;
-        document.querySelectorAll('[data-filter]').forEach((x) => x.classList.remove('active'));
-        b.classList.add('active');
-        renderGrid();
-      });
-    });
-
-    el('voiceSearch').addEventListener('input', renderGrid);
-    el('paceSlider').addEventListener('input', () => {
-      const p = Number(el('paceSlider').value);
-      el('paceLabel').textContent = `${p.toFixed(2)}x`;
-      saved.pace = p;
-    });
-
-    async function init() {
-      const [voicesRes, langsRes] = await Promise.all([
-        fetch('/api/voices').then((r) => r.json()),
-        fetch('/api/languages').then((r) => r.json())
-      ]);
-      speakers = voicesRes.speakers || [];
-      const fCount = speakers.filter((s) => s.group === 'female').length;
-      const mCount = speakers.filter((s) => s.group === 'male').length;
-      document.querySelector('[data-filter="all"]').textContent = `All (${speakers.length})`;
-      document.querySelector('[data-filter="female"]').textContent = `Female (${fCount})`;
-      document.querySelector('[data-filter="male"]').textContent = `Male (${mCount})`;
-
-      const sel = el('voiceLang');
-      for (const l of langsRes.languages || []) {
-        const o = document.createElement('option');
-        o.value = l.code;
-        o.textContent = `${l.nativeName} · ${l.name}`;
-        sel.appendChild(o);
-      }
-      sel.value = 'hi-IN';
+      // Render immediately from built-in catalog, then sync from live API
+      updateSelectedBadge();
+      populateLanguages(FALLBACK_LANGS);
+      updateFilterCounts();
       renderGrid();
-    }
-    init();
+
+      Promise.all([
+        fetch(API_BASE + '/api/voices').then((r) => r.json()).catch(() => null),
+        fetch(API_BASE + '/api/languages').then((r) => r.json()).catch(() => null)
+      ]).then(function (results) {
+        const vRes = results[0];
+        const lRes = results[1];
+        if (vRes && vRes.ok && Array.isArray(vRes.speakers) && vRes.speakers.length > 0) {
+          speakers = vRes.speakers;
+          updateFilterCounts();
+          renderGrid();
+        }
+        if (lRes && lRes.ok && Array.isArray(lRes.languages) && lRes.languages.length > 0) {
+          populateLanguages(lRes.languages);
+        }
+      });
+    })();
   </script>
 </body>
 </html>
