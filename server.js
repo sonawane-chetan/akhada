@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { INDIAN_LANGUAGES, SUPPORTED_LANGUAGES, BULBUL_V3_SPEAKERS } from './src/languages.js';
+import { INDIAN_LANGUAGES, SUPPORTED_LANGUAGES, BULBUL_V3_SPEAKERS, BULBUL_V4_COACH_VOICES } from './src/languages.js';
 import {
   isLiveMode,
   SARVAM_PRODUCTS,
@@ -157,8 +157,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && pathname === '/api/voices') {
       return sendJson(res, 200, {
         ok: true,
-        model: 'bulbul:v3',
-        count: BULBUL_V3_SPEAKERS.length,
+        defaultModel: 'bulbul:v4-flash',
+        defaultSpeaker: 'shubh_enhi_companion',
+        coachVoices: BULBUL_V4_COACH_VOICES,
+        classicVoices: BULBUL_V3_SPEAKERS,
         speakers: BULBUL_V3_SPEAKERS
       });
     }
@@ -232,7 +234,9 @@ const server = http.createServer(async (req, res) => {
         text,
         languageCode: String(body.languageCode || 'hi-IN'),
         speaker: body.speaker ? String(body.speaker) : undefined,
-        pace: body.pace !== undefined ? Number(body.pace) : 1.0
+        model: body.model ? String(body.model) : undefined,
+        pace: body.pace !== undefined ? Number(body.pace) : 1.0,
+        temperature: body.temperature !== undefined ? Number(body.temperature) : undefined
       });
       return sendJson(res, 200, { ok: true, speech });
     }

@@ -504,21 +504,53 @@ export async function transcribeWithSaaras({ audioBuffer, mimeType = 'audio/webm
   };
 }
 
-export async function speakWithBulbul({ text, languageCode = 'hi-IN', speaker, pace = 1.0 }) {
+function naturalizeSpeechText(raw) {
+  return String(raw || '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/[*_`#]+/g, '')
+    .replace(/(\d+)\s*[x×]\s*(\d+)/gi, '$1 sets of $2')
+    .replace(/(\d+(?:\.\d+)?)\s*kg\b/gi, '$1 kilo')
+    .replace(/(\d+)\s*(?:sec|secs)\b/gi, '$1 seconds')
+    .replace(/(\d+)s\b/g, '$1 seconds')
+    .replace(/(\d+)\s*(?:min|mins)\b/gi, '$1 minutes')
+    .replace(/[·|]+/g, ', ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+export async function speakWithBulbul({ text, languageCode = 'hi-IN', speaker, pace = 1.0, model, temperature } = {}) {
   const lang = getLanguageByCode(languageCode);
   const apiKey = getApiKey();
+  const selectedSpeaker = speaker || 'shubh_enhi_companion';
+  const selectedModel = model || (selectedSpeaker.includes('_') ? 'bulbul:v4-flash' : 'bulbul:v3');
   const safePace = Math.min(1.4, Math.max(0.7, Number(pace) || 1.0));
+  const safeTemp = Math.min(1.2, Math.max(0.1, Number.isFinite(Number(temperature)) ? Number(temperature) : 0.8));
+  const spokenText = naturalizeSpeechText(text).slice(0, 2000);
 
   if (!apiKey) {
     return {
       mode: 'demo',
       product: 'Bulbul',
-      model: 'bulbul:v3',
+      model: selectedModel,
+      speaker: selectedSpeaker,
       languageCode: lang.code,
       audioBase64: null,
       useBrowserFallback: true,
       note: 'Demo mode active — using browser speech synthesis preview. Add SARVAM_API_KEY for live Bulbul TTS.'
     };
+  }
+
+  const payload = {
+    text: spokenText,
+    language_code: lang.code,
+    model: selectedModel,
+    speaker: selectedSpeaker,
+    speech_sample_rate: 24000,
+    pace: safePace
+  };
+
+  if (selectedModel === 'bulbul:v4-flash') {
+    payload.temperature = safeTemp;
   }
 
   const response = await fetch(`${SARVAM_BASE_URL}/text-to-speech`, {
@@ -527,14 +559,7 @@ export async function speakWithBulbul({ text, languageCode = 'hi-IN', speaker, p
       'api-subscription-key': apiKey,
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({
-      text: text.slice(0, 2000),
-      language_code: lang.code,
-      model: 'bulbul:v3',
-      speaker: speaker || lang.speaker || 'priya',
-      speech_sample_rate: 22050,
-      pace: safePace
-    })
+    body: JSON.stringify(payload)
   });
 
   if (!response.ok) {
@@ -547,7 +572,8 @@ export async function speakWithBulbul({ text, languageCode = 'hi-IN', speaker, p
   return {
     mode: 'live',
     product: 'Bulbul',
-    model: 'bulbul:v3',
+    model: selectedModel,
+    speaker: selectedSpeaker,
     languageCode: lang.code,
     audioBase64,
     mimeType: 'audio/wav',

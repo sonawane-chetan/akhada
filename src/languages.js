@@ -121,6 +121,256 @@ export const BULBUL_V3_SPEAKERS = [
   { id: 'rehan', name: 'Rehan', group: 'male', tag: 'Relaxed' }
 ];
 
+export const BULBUL_V4_COACH_VOICES = [
+  // Coach & Motivator (high-energy sports, reels, hype)
+  {
+    id: 'ashwin_en_sports_energetic',
+    name: 'Ashwin',
+    subtitle: 'Energetic Sports Coach',
+    category: 'coach',
+    gender: 'male',
+    defaultLang: 'en-IN',
+    vibe: 'Game-day hype & crisp cadence',
+    badge: 'Top Pick',
+    sampleScript: 'Come on champ! Chest up, core braced... two more clean reps, and leave everything on the floor!'
+  },
+  {
+    id: 'ashwin_en_sports',
+    name: 'Ashwin',
+    subtitle: 'Sports Coach',
+    category: 'coach',
+    gender: 'male',
+    defaultLang: 'en-IN',
+    vibe: 'Steady athletic commentary',
+    badge: 'Coach',
+    sampleScript: 'Strong pace through that last set. Breathe deep, shake out your legs... and get ready for round three!'
+  },
+  {
+    id: 'shubh_en_sports',
+    name: 'Shubh',
+    subtitle: 'Sports Motivator',
+    category: 'coach',
+    gender: 'male',
+    defaultLang: 'en-IN',
+    vibe: 'Confident Indian sports energy',
+    badge: 'Coach',
+    sampleScript: 'Yes! Look at that form, rock solid. Hold the tension at the bottom... drive up strong, you got this!'
+  },
+  {
+    id: 'shubh_enhi_ads',
+    name: 'Shubh',
+    subtitle: 'High-Energy Hinglish',
+    category: 'coach',
+    gender: 'male',
+    defaultLang: 'hi-IN',
+    vibe: 'Punchy Hinglish locker-room hype',
+    badge: 'Hype',
+    sampleScript: 'Arre wah bhai! Full power aaj... bas ek aur set, aur phir straight PR! Chalo, shuru karte hain!'
+  },
+  {
+    id: 'ritu_en_reels',
+    name: 'Ritu',
+    subtitle: 'Expressive Reels',
+    category: 'coach',
+    gender: 'female',
+    defaultLang: 'en-IN',
+    vibe: 'Lively, upbeat creator energy',
+    badge: 'Energetic',
+    sampleScript: 'Okay, pause right there — you just crushed that set! Hydrate quick... and let us hit the next one even cleaner.'
+  },
+  {
+    id: 'sunny_en_social',
+    name: 'Sunny',
+    subtitle: 'Upbeat Social',
+    category: 'coach',
+    gender: 'male',
+    defaultLang: 'en-IN',
+    vibe: 'Friendly creator motivation',
+    badge: 'Upbeat',
+    sampleScript: 'Yo, consistency beats everything! Even showing up today is a huge win... now let us make these reps count!'
+  },
+  {
+    id: 'varun_en_ads',
+    name: 'Varun',
+    subtitle: 'Dynamic Hype',
+    category: 'coach',
+    gender: 'male',
+    defaultLang: 'en-IN',
+    vibe: 'Bold, punchy motivation',
+    badge: 'Hype',
+    sampleScript: 'Lock in your focus. Shoulders back, eyes forward... three, two, one, let us move that weight!'
+  },
+  {
+    id: 'ishita_hi_ads_informal',
+    name: 'Ishita',
+    subtitle: 'Casual Hindi Hype',
+    category: 'coach',
+    gender: 'female',
+    defaultLang: 'hi-IN',
+    vibe: 'Vibrant casual Hindi cheerleader',
+    badge: 'Energetic',
+    sampleScript: 'वाह, कमाल कर दिया! बस ऐसे ही बने रहो... थोड़ा पानी पियो, गहरी सांस लो, और चलो अगले सेट के लिए तैयार!'
+  },
+
+  // Real-Person Hinglish Buddies (native enhi personas)
+  {
+    id: 'shubh_enhi_companion',
+    name: 'Shubh',
+    subtitle: 'Hinglish Gym Buddy',
+    category: 'hinglish',
+    gender: 'male',
+    defaultLang: 'hi-IN',
+    vibe: 'Natural spotter who talks like a real friend',
+    badge: 'Top Pick',
+    sampleScript: 'Arre bhai, shabaash! Last set kaafi solid tha... bas thoda chest up rakhna, deep breath lo, aur 90 seconds rest karo.'
+  },
+  {
+    id: 'simran_enhi_companion',
+    name: 'Simran',
+    subtitle: 'Hinglish Buddy',
+    category: 'hinglish',
+    gender: 'female',
+    defaultLang: 'hi-IN',
+    vibe: 'Warm, encouraging daily partner',
+    badge: 'Natural',
+    sampleScript: 'Hey, you did really well today! Thoda slow aur controlled jaana... form clean rakho, weight apne aap badhega.'
+  },
+  {
+    id: 'ishita_enhi_companion',
+    name: 'Ishita',
+    subtitle: 'Hinglish Buddy',
+    category: 'hinglish',
+    gender: 'female',
+    defaultLang: 'hi-IN',
+    vibe: 'Smooth, natural Hinglish flow',
+    badge: 'Warm',
+    sampleScript: 'Sun, aaj energy kam lag rahi hai toh koi baat nahi... light weight rakho, achhi breathing karo, bas finish karte hain.'
+  },
+  {
+    id: 'ishita_enhi_customer_expressive',
+    name: 'Ishita',
+    subtitle: 'Expressive Hinglish',
+    category: 'hinglish',
+    gender: 'female',
+    defaultLang: 'hi-IN',
+    vibe: 'Rich emotional inflection & warmth',
+    badge: 'Expressive',
+    sampleScript: 'Oh nice! That tempo was so much better! Ab bilkul rush mat karna... ek minute rest lo, phir clean rep lagao.'
+  },
+  {
+    id: 'sanchita_enhi_companion',
+    name: 'Sanchita',
+    subtitle: 'Warm Hinglish',
+    category: 'hinglish',
+    gender: 'female',
+    defaultLang: 'hi-IN',
+    vibe: 'Gentle, grounded everyday tone',
+    badge: 'Warm',
+    sampleScript: 'Bahut badhiya! Post-workout stretching skip mat karna... aur ghar jaake protein poora kar lena, kal fresh feel karoge.'
+  },
+  {
+    id: 'shalini_enhi_companion',
+    name: 'Shalini',
+    subtitle: 'Warm Hinglish',
+    category: 'hinglish',
+    gender: 'female',
+    defaultLang: 'hi-IN',
+    vibe: 'Calm, friendly buddy vibe',
+    badge: 'Smooth',
+    sampleScript: 'Take a quick sip of water, bhai. Tumhari breathing kaafi steady hai... bas aise hi smoothly finish kar do!'
+  },
+
+  // Natural Conversational & Recovery Coaches
+  {
+    id: 'kabir_hi_conversational',
+    name: 'Kabir',
+    subtitle: 'Natural Hindi Coach',
+    category: 'natural',
+    gender: 'male',
+    defaultLang: 'hi-IN',
+    vibe: 'Grounded, human-sounding Hindi mentor',
+    badge: 'Top Pick',
+    sampleScript: 'बढ़िया दोस्त... बिल्कुल आराम से, अपनी पीठ सीधी रखो। जल्दीबाज़ी नहीं करनी है, हर एक रेप को महसूस करो।'
+  },
+  {
+    id: 'aditya_hi_conversational',
+    name: 'Aditya',
+    subtitle: 'Natural Hindi',
+    category: 'natural',
+    gender: 'male',
+    defaultLang: 'hi-IN',
+    vibe: 'Crisp, clear conversational Hindi',
+    badge: 'Smooth',
+    sampleScript: 'शाबाश! आज के तीनों सेट बहुत साफ़ रहे। अब थोड़ा टहलो, पानी पियो, और शरीर को रिलैक्स होने दो।'
+  },
+  {
+    id: 'rahul_hi_conversational',
+    name: 'Rahul',
+    subtitle: 'Natural Hindi',
+    category: 'natural',
+    gender: 'male',
+    defaultLang: 'hi-IN',
+    vibe: 'Approachable gym brother tone',
+    badge: 'Natural',
+    sampleScript: 'अरे वाह, आज तो फ़ॉर्म एकदम सही था! बस कंधे थोड़े रिलैक्स रखो... अगला सेट भी ऐसे ही निकालना है।'
+  },
+  {
+    id: 'ashutosh_hi_conversational',
+    name: 'Ashutosh',
+    subtitle: 'Natural Hindi',
+    category: 'natural',
+    gender: 'male',
+    defaultLang: 'hi-IN',
+    vibe: 'Balanced, calm trainer voice',
+    badge: 'Calm',
+    sampleScript: 'गहरी सांस अंदर लो... धीरे से नीचे जाओ, और पूरे कंट्रोल के साथ ऊपर आओ। बहुत अच्छा चल रहा है।'
+  },
+  {
+    id: 'kavya_hi_conversational',
+    name: 'Kavya',
+    subtitle: 'Natural Hindi',
+    category: 'natural',
+    gender: 'female',
+    defaultLang: 'hi-IN',
+    vibe: 'Clear, expressive Hindi coach',
+    badge: 'Smooth',
+    sampleScript: 'आज तुमने सच में कमाल किया! थोड़ी स्ट्रेचिंग कर लो... और याद से आठ घंटे की अच्छी नींद लेना।'
+  },
+  {
+    id: 'dev_en_conversational',
+    name: 'Dev',
+    subtitle: 'Warm English Coach',
+    category: 'natural',
+    gender: 'male',
+    defaultLang: 'en-IN',
+    vibe: 'Deep, calm, realistic English coach',
+    badge: 'Deep',
+    sampleScript: 'Easy now... control the way down. Form comes first, always. Take your breath, reset your shoulders, and drive up.'
+  },
+  {
+    id: 'rohan_en_recovery',
+    name: 'Rohan',
+    subtitle: 'Calm Recovery Coach',
+    category: 'natural',
+    gender: 'male',
+    defaultLang: 'en-IN',
+    vibe: 'Soothing post-run cooldown guide',
+    badge: 'Recovery',
+    sampleScript: 'Nice work out there. Slow your walk down... inhale through your nose for four counts, and let your heart rate settle.'
+  },
+  {
+    id: 'simran_en_therapist',
+    name: 'Simran',
+    subtitle: 'Calm Recovery',
+    category: 'natural',
+    gender: 'female',
+    defaultLang: 'en-IN',
+    vibe: 'Warm, reassuring mindfulness tone',
+    badge: 'Recovery',
+    sampleScript: 'Be proud of showing up today. Unclench your jaw, drop your shoulders... and give your body time to recover.'
+  }
+];
+
 export function getLanguageByCode(code) {
   return SUPPORTED_LANGUAGES.find((lang) => lang.code === code) || INDIAN_LANGUAGES[0];
 }
