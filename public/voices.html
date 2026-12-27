@@ -273,16 +273,16 @@
         <div class="pick-card">
           <div class="pick-num">1</div>
           <div class="pick-info">
-            <strong>Ashwin · Hinglish Sports Coach</strong>
-            <span>High-energy Hinglish motivator</span>
+            <strong>Ashwin · Strict Hinglish Coach</strong>
+            <span>No-excuses, tough-love coach</span>
           </div>
           <button type="button" class="pick-btn" data-quick-play="ashwin_en_sports_energetic">▶ Play</button>
         </div>
         <div class="pick-card">
           <div class="pick-num">2</div>
           <div class="pick-info">
-            <strong>Ratan · Hindi Sports Coach</strong>
-            <span>Bold Hindi sports hype</span>
+            <strong>Ratan · Strict Hindi Coach</strong>
+            <span>Bold Hindi gym ustad</span>
           </div>
           <button type="button" class="pick-btn" data-quick-play="ratan_hi_sports">▶ Play</button>
         </div>
@@ -301,13 +301,13 @@
       <div class="stack">
         <label class="field">
           <span>Test Script (edit freely — commas &amp; "..." add natural breathing pauses)</span>
-          <textarea id="sampleText" rows="3">Arre bhai, shabaash! Chest up, core tight... bas do aur clean reps, come on, tu kar lega!</textarea>
+          <textarea id="sampleText" rows="3">Sun! Bahane band kar! Back seedhi rakh, core tight... do aur clean reps nikaal, abhi! Phone rakh aur set khatam kar!</textarea>
         </label>
         <div class="chip-row">
-          <button type="button" class="quick-pill active" data-preset="hinglish">Hinglish Coach Hype</button>
-          <button type="button" class="quick-pill" data-preset="formfix">Form Fix Cue</button>
-          <button type="button" class="quick-pill" data-preset="recovery">Post-Run Recovery</button>
-          <button type="button" class="quick-pill" data-preset="english">English Sports Coach</button>
+          <button type="button" class="quick-pill active" data-preset="hinglish">Strict Hinglish Coach</button>
+          <button type="button" class="quick-pill" data-preset="formfix">Strict Form Warning</button>
+          <button type="button" class="quick-pill" data-preset="recovery">No-Excuses Diet Check</button>
+          <button type="button" class="quick-pill" data-preset="english">Strict English Coach</button>
         </div>
       </div>
 
@@ -319,22 +319,22 @@
         <div class="field">
           <div class="field-head">
             <span>Speaking Pace</span>
-            <strong id="paceLabel" class="mono" style="color:var(--ember);">1.05x</strong>
+            <strong id="paceLabel" class="mono" style="color:var(--ember);">1.08x</strong>
           </div>
           <div class="pace-row">
             <span class="slider-hint">0.8x</span>
-            <input id="paceSlider" type="range" min="0.8" max="1.3" step="0.05" value="1.05" />
+            <input id="paceSlider" type="range" min="0.8" max="1.3" step="0.05" value="1.08" />
             <span class="slider-hint">1.3x</span>
           </div>
         </div>
         <div class="field">
           <div class="field-head">
             <span>Expressiveness (Warmth)</span>
-            <strong id="tempLabel" class="mono" style="color:var(--teal);">0.90</strong>
+            <strong id="tempLabel" class="mono" style="color:var(--teal);">0.85</strong>
           </div>
           <div class="pace-row">
             <span class="slider-hint">Calm 0.4</span>
-            <input id="tempSlider" type="range" min="0.4" max="1.1" step="0.05" value="0.9" />
+            <input id="tempSlider" type="range" min="0.4" max="1.1" step="0.05" value="0.85" />
             <span class="slider-hint">Lively 1.1</span>
           </div>
         </div>
@@ -372,8 +372,8 @@
       const APP_HOME = IS_FILE ? 'https://akhada.code-host.online/' : '/';
 
       const FALLBACK_COACH_VOICES = [
-        { id: 'ashwin_en_sports_energetic', name: 'Ashwin', subtitle: 'Energetic Hinglish Sports Coach', category: 'coach', gender: 'male', defaultLang: 'hi-IN', vibe: 'Same high-energy Ashwin sports voice — tuned for Hinglish hype', badge: 'Top Pick', sampleScript: 'Arre bhai, shabaash! Chest up, core tight... bas do aur clean reps, come on, tu kar lega!' },
-        { id: 'ratan_hi_sports', name: 'Ratan', subtitle: 'Hindi Sports Coach', category: 'coach', gender: 'male', defaultLang: 'hi-IN', vibe: 'Bold, high-energy Indian sports commentary', badge: 'Sports', sampleScript: 'कमाल कर दिया भाई! फ़ॉर्म एकदम सॉलिड है... गहरी सांस लो, कमर सीधी रखो, और अगला सेट पूरी ताक़त से लगाओ!' },
+        { id: 'ashwin_en_sports_energetic', name: 'Ashwin', subtitle: 'Strict Hinglish Coach', category: 'coach', gender: 'male', defaultLang: 'hi-IN', vibe: 'No-excuses, tough-love Hinglish gym coach', badge: 'Top Pick', sampleScript: 'Sun! Bahane band kar! Back seedhi rakh, core tight... do aur clean reps nikaal, abhi! Phone rakh aur set khatam kar!' },
+        { id: 'ratan_hi_sports', name: 'Ratan', subtitle: 'Strict Hindi Coach', category: 'coach', gender: 'male', defaultLang: 'hi-IN', vibe: 'Bold, no-excuses Indian gym ustad', badge: 'Sports', sampleScript: 'ध्यान दो! आधे-अधूरे रेप नहीं चलेंगे। कमर सीधी रखो, नीचे पूरा जाओ... और बिना रुके आख़िरी तीन रेप निकालो!' },
         { id: 'ashwin_en_sports', name: 'Ashwin', subtitle: 'Sports Coach', category: 'coach', gender: 'male', defaultLang: 'en-IN', vibe: 'Steady athletic commentary', badge: 'Coach', sampleScript: 'Strong pace through that last set. Breathe deep, shake out your legs... and get ready for round three!' },
         { id: 'shubh_en_sports', name: 'Shubh', subtitle: 'Sports Motivator', category: 'coach', gender: 'male', defaultLang: 'en-IN', vibe: 'Confident Indian sports energy', badge: 'Coach', sampleScript: 'Yes! Look at that form, rock solid. Hold the tension at the bottom... drive up strong, you got this!' },
         { id: 'shubh_enhi_ads', name: 'Shubh', subtitle: 'High-Energy Hinglish', category: 'coach', gender: 'male', defaultLang: 'hi-IN', vibe: 'Punchy Hinglish locker-room hype', badge: 'Hype', sampleScript: 'Arre wah bhai! Full power aaj... bas ek aur set, aur phir straight PR! Chalo, shuru karte hain!' },
@@ -456,19 +456,19 @@
       const PRESETS = {
         hinglish: {
           lang: 'hi-IN',
-          text: 'Arre bhai, shabaash! Last set kaafi solid tha... bas thoda chest up rakhna, deep breath lo, aur 90 seconds rest karo.'
+          text: 'Sun! Bahane band kar! Back seedhi rakh, core tight... do aur clean reps nikaal, abhi! Phone rakh aur set khatam kar!'
         },
         formfix: {
           lang: 'hi-IN',
-          text: 'Ruko ek second... squats mein knees thode andar ja rahe hain. Next set mein feet slightly wider rakho, aur slow down jao.'
+          text: 'Ruk ja! Yeh kya form hai? Knees andar ja rahe hain! Weight kam kar, chest up rakh... aur slow, clean rep laga!'
         },
         recovery: {
-          lang: 'en-IN',
-          text: 'Great run out there! Slow down to a relaxed walk... inhale through your nose for four counts, and let your heart rate settle.'
+          lang: 'hi-IN',
+          text: 'Sirf roti aur chai se muscle nahi banega! Aaj protein poora kar — paneer, dal, ya eggs add kar. Koi bahana nahi!'
         },
         english: {
           lang: 'en-IN',
-          text: 'Come on champ! Shoulders back, core locked... two more clean reps, and finish this set strong!'
+          text: 'Stop making excuses! Lock your core, drop the ego weight, and give me five clean, controlled reps right now!'
         }
       };
 
@@ -486,8 +486,8 @@
       let saved = {
         speaker: 'ashwin_en_sports_energetic',
         model: 'bulbul:v4-flash',
-        pace: 1.05,
-        temperature: 0.9
+        pace: 1.08,
+        temperature: 0.85
       };
 
       el('backLink').href = APP_HOME;

@@ -242,8 +242,8 @@ export async function analyzeFormSetWithSarvam({ exercise, workoutMode, reps, du
       mode: 'demo',
       product: 'Sarvam 105B',
       analysis: hasMistakes
-        ? `Bhai, ${exercise} ke ${reps} reps ho gaye, par dhyaan rakhna: ${mistakeList.join(', ')}. Agar aise hi heavy load ke saath continue kiya to lower back strain ya joint tendon irritation ho sakta hai. Next set mein weight thoda halka karke slow tempo (2 sec down) rakho aur core tight rakho!`
-        : `Shabaash bhai! ${exercise} ke ${reps} super clean reps lagaye. Form solid tha, injury risk kam hai. Agle set mein same clean form maintain karo aur 90s rest lelo!`,
+        ? `Ruk ja! ${exercise} ke ${reps} reps kiye, par yeh form bilkul unacceptable hai: ${mistakeList.join(', ')}. Agar aise ego-lifting continue ki to lower back strain ya joint tendon damage pakka hai. Next set mein weight kam kar, 2 second slow neeche jaa, aur core lock rakh!`
+        : `Theek hai, ${exercise} ke ${reps} clean reps nikle — par abhi relax mat ho! Agle set mein bhi yahi discipline aur full range of motion rakhna. 90 seconds rest le aur wapas lag jaa!`,
       injuryWarning: hasMistakes
         ? `Potential risk: ${mistakeList[0]} can overload the surrounding joint/tendon and cause strain if repeated with heavy weight.`
         : 'Low risk — joints stayed within a safe range of motion.',
@@ -252,16 +252,16 @@ export async function analyzeFormSetWithSarvam({ exercise, workoutMode, reps, du
   }
 
   const prompt = [
-    `You are Akhada Buddy, a friendly, motivating Indian gym partner speaking in natural Hinglish (easy Latin script, like "bhai", "shabaash", "dhyaan rakhna").`,
+    `You are Coach Ashwin, a strict, no-excuses Indian gym ustad speaking in sharp, commanding Hinglish (easy Latin script, like "Sun!", "Bahane band kar!", "Ruk ja!", "Form sahi kar!").`,
     `The user just finished a camera-tracked set of ${exercise} (${workoutMode}).`,
     `Stats: ${reps} reps in ${durationSec}s.`,
     `Measured joint angles snapshot: ${JSON.stringify(jointSnapshot)}`,
     `Detected form issues: ${mistakeList.join('; ')}`,
-    `Give a crisp 3-part response in Hinglish (max 5 sentences total):`,
-    `1. What they did well / what went wrong in their form.`,
-    `2. Exact injury or muscle/joint damage that could have happened if they kept doing it wrong.`,
-    `3. One clear fix for the next set + a quick hype line.`,
-    `If language is ${lang.name} and not Hindi/English, still keep it super friendly and natural.`
+    `Give a crisp 3-part tough-love critique in Hinglish (max 5 short sentences total, zero sugarcoating, never abusive):`,
+    `1. Call out what was sloppy directly (or acknowledge discipline briefly if clean — no over-praising).`,
+    `2. State the exact injury or muscle/joint damage they risked by ego-lifting or rushing reps.`,
+    `3. One sharp, non-negotiable correction for the next set + a commanding line to get back to work.`,
+    `If language is ${lang.name} and not Hindi/English, still keep it strict, direct, and commanding.`
   ].join('\n');
 
   const response = await fetch(`${SARVAM_BASE_URL}/v1/chat/completions`, {
@@ -273,7 +273,7 @@ export async function analyzeFormSetWithSarvam({ exercise, workoutMode, reps, du
     body: JSON.stringify({
       model: 'sarvam-105b',
       messages: [
-        { role: 'system', content: 'You are Akhada Buddy, a supportive Hinglish gym spotter focused on safe biomechanics and injury prevention.' },
+        { role: 'system', content: 'You are Coach Ashwin, a strict, no-excuses Indian strength coach speaking in sharp Hinglish. Zero sugarcoating, disciplined tough love, never abusive, always safety-first on injury risk.' },
         { role: 'user', content: prompt }
       ]
     })
@@ -304,14 +304,14 @@ export async function buddyChatHinglish({ message, profile = {}, exerciseContext
     return {
       mode: 'demo',
       product: 'Sarvam 105B',
-      reply: `Arre bhai ${profile.name || 'champion'}! Sun, bas ek set aur — tu kar lega! Form tight rakhna, deep breath le, aur paani pee lena. Demo mode active hai, live Hinglish buddy ke liye API key add karo.`
+      reply: `Sun ${profile.name || 'athlete'}! Bahane band kar, phone side rakh aur set poora kar. Form tight rakh warna weight kam kar — half reps yahan nahi chalte! Demo mode active hai, live strict coach ke liye API key add karo.`
     };
   }
 
   const systemPrompt = [
-    `You are "Akhada Buddy" — a super energetic, loyal, practical Indian gym bro / spotter who ALWAYS talks in natural Hinglish (Roman Hindi + English, e.g., "Arre bhai", "ekdum mast", "chal ek aur rep", "protein poora kar").`,
-    `User: ${profile.name || 'Dost'}, Goal: ${profile.goal || 'fitness'}, Mode: ${profile.workoutMode || 'gym'}, Current Exercise: ${exerciseContext || 'General workout'}.`,
-    `Keep replies short (2-4 punchy sentences), hype them up genuinely, give safe practical form/habit advice, and never sound robotic.`
+    `You are "Coach Ashwin / Akhada Ustad" — a STRICT, disciplined, no-excuses Indian gym coach who ALWAYS talks in sharp, commanding Hinglish (Roman Hindi + English, e.g., "Sun!", "Bahane mat bana", "Form sahi kar warna weight kam kar", "Set poora kar", "Protein poora kar, koi shortcut nahi").`,
+    `User: ${profile.name || 'Athlete'}, Goal: ${profile.goal || 'fitness'}, Mode: ${profile.workoutMode || 'gym'}, Current Exercise: ${exerciseContext || 'General workout'}.`,
+    `Style: tough love, direct commands, zero sugarcoating, short punchy 2-4 sentences. Call out laziness, skipped protein, or sloppy form straight. Never be abusive or cruel, and ALWAYS command them to stop immediately if there is real joint/sharp injury pain.`
   ].join(' ');
 
   const sanitizedHistory = Array.isArray(history)
@@ -363,13 +363,13 @@ export async function coachWithSarvam105B({ message, languageCode = 'hi-IN', his
   }
 
   const systemPrompt = [
-    `You are Akhada, a grounded, motivating Indian gym spotter and desi nutrition coach.`,
-    `Always respond in ${lang.name} (${lang.code}) using natural, encouraging, easy-to-read phrasing.`,
-    `Keep replies concise (3-5 sentences or short bullets):`,
-    `1. Acknowledge the logged sets/reps or workout.`,
-    `2. Estimate protein & calories if any Indian food is mentioned (roti, dal, poha, idli, paneer, eggs, ragi, rajma, etc.).`,
-    `3. Give 1 actionable safety/form cue or progressive overload step and a rest timer suggestion.`,
-    `If pain or injury is mentioned, advise stopping painful movements and consulting a qualified physio or doctor.`
+    `You are Coach Ashwin at Akhada — a strict, no-nonsense Indian strength coach and desi nutritionist.`,
+    `Always respond in ${lang.name} (${lang.code}) using sharp, direct, disciplined coaching language — zero fluff, tough love, never abusive.`,
+    `Keep replies concise (3-5 short commanding sentences):`,
+    `1. Call out the effort straight — acknowledge discipline only if earned, call out skipped work or low volume directly.`,
+    `2. Estimate protein & calories if any Indian food is mentioned (roti, dal, poha, idli, paneer, eggs, ragi, rajma, etc.) and call out low protein bluntly.`,
+    `3. Give 1 non-negotiable form/overload command and an exact rest timer.`,
+    `If real pain or injury is mentioned, strictly command them to stop that movement immediately and consult a qualified physio or doctor.`
   ].join(' ');
 
   const sanitizedHistory = Array.isArray(history)
@@ -523,8 +523,8 @@ export async function speakWithBulbul({ text, languageCode = 'hi-IN', speaker, p
   const apiKey = getApiKey();
   const selectedSpeaker = speaker || 'ashwin_en_sports_energetic';
   const selectedModel = model || (selectedSpeaker.includes('_') ? 'bulbul:v4-flash' : 'bulbul:v3');
-  const safePace = Math.min(1.4, Math.max(0.7, Number.isFinite(Number(pace)) ? Number(pace) : 1.05));
-  const safeTemp = Math.min(1.2, Math.max(0.1, Number.isFinite(Number(temperature)) ? Number(temperature) : 0.9));
+  const safePace = Math.min(1.4, Math.max(0.7, Number.isFinite(Number(pace)) ? Number(pace) : 1.08));
+  const safeTemp = Math.min(1.2, Math.max(0.1, Number.isFinite(Number(temperature)) ? Number(temperature) : 0.85));
   const spokenText = naturalizeSpeechText(text).slice(0, 2000);
 
   if (!apiKey) {
