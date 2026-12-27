@@ -507,8 +507,8 @@ async function speakText(text, audioEl) {
       languageCode: state.currentLanguage,
       speaker: savedVoice.speaker || 'ashwin_en_sports_energetic',
       model: savedVoice.model || 'bulbul:v4-flash',
-      pace: savedVoice.pace || 1.08,
-      temperature: savedVoice.temperature ?? 0.85
+      pace: savedVoice.pace || 0.98,
+      temperature: savedVoice.temperature ?? 0.65
     })
   });
   const data = await res.json();

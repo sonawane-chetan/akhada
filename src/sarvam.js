@@ -518,14 +518,84 @@ function naturalizeSpeechText(raw) {
     .trim();
 }
 
+const ROMAN_HINDI_TO_DEVANAGARI = {
+  // Unambiguous Hindi/Hinglish words
+  bahane: 'बहाने', bahana: 'बहाना', kar: 'कर', karo: 'करो', karna: 'करना', karke: 'करके',
+  seedhi: 'सीधी', seedha: 'सीधा', rakh: 'रख', rakho: 'रखो', rakhna: 'रखना',
+  ek: 'एक', teen: 'तीन', char: 'चार', paanch: 'पाँच', aur: 'और',
+  nikaal: 'निकाल', nikal: 'निकाल', nikalo: 'निकालो', abhi: 'अभी',
+  khatam: 'ख़त्म', ruk: 'रुक', jaa: 'जा', jao: 'जाओ',
+  yeh: 'यह', ye: 'यह', kya: 'क्या', hai: 'है', hain: 'हैं',
+  andar: 'अंदर', bahar: 'बाहर', rahe: 'रहे', raha: 'रहा', rahi: 'रही',
+  kam: 'कम', zyada: 'ज़्यादा', jyada: 'ज़्यादा',
+  laga: 'लगा', lagao: 'लगाओ', lagaye: 'लगाए',
+  sirf: 'सिर्फ़', roti: 'रोटी', chai: 'चाय', dal: 'दाल', paneer: 'पनीर', dahi: 'दही',
+  nahi: 'नहीं', nahin: 'नहीं', banega: 'बनेगा', banta: 'बनता',
+  aaj: 'आज', kal: 'कल', poora: 'पूरा', pura: 'पूरा',
+  koi: 'कोई', bhai: 'भाई', dost: 'दोस्त', shabaash: 'शाबाश', bas: 'बस',
+  thoda: 'थोड़ा', thodi: 'थोड़ी', tu: 'तू', tum: 'तुम',
+  lega: 'लेगा', lo: 'लो', mat: 'मत', bana: 'बना',
+  sahi: 'सही', galat: 'ग़लत', warna: 'वरना',
+  mein: 'में', neeche: 'नीचे', upar: 'ऊपर',
+  paani: 'पानी', pani: 'पानी', neend: 'नींद', mann: 'मन',
+  bilkul: 'बिल्कुल', dhyaan: 'ध्यान', dhyan: 'ध्यान',
+  agle: 'अगले', agla: 'अगला', theek: 'ठीक', halka: 'हल्का', bhari: 'भारी',
+  chalo: 'चलो', chal: 'चल', pakka: 'पक्का', yahan: 'यहाँ', chalte: 'चलते',
+  sab: 'सब', phir: 'फिर', khol: 'खोल', dabba: 'डब्बा', toh: 'तो',
+  agar: 'अगर', aise: 'ऐसे', bhi: 'भी', gaya: 'गया', gaye: 'गए',
+  kiye: 'किए', kiya: 'किया', khaya: 'खाया', peena: 'पीना', pee: 'पी',
+  kamar: 'कमर', peeth: 'पीठ', ghutne: 'घुटने', kandhe: 'कंधे',
+  kaafi: 'काफ़ी', samay: 'समय', zaroor: 'ज़रूर', raho: 'रहो',
+  // Contextual words (only mapped after Hinglish is confirmed; never trigger detection alone)
+  sun: 'सुन', band: 'बंद', do: 'दो', ja: 'जा', se: 'से', ya: 'या',
+  le: 'ले', me: 'में', pe: 'पे', par: 'पर', ko: 'को', ka: 'का',
+  ki: 'की', ke: 'के', to: 'तो', hi: 'ही', ho: 'हो'
+};
+
+const AMBIGUOUS_EN_WORDS = new Set([
+  'sun', 'band', 'do', 'ja', 'se', 'ya', 'le', 'me', 'pe', 'par',
+  'ko', 'ka', 'ki', 'ke', 'to', 'hi', 'ho'
+]);
+
+const INDIC_SCRIPT_RE = /[\u0900-\u0D7F]/;
+
+function prepareTtsInput(rawText, requestedLangCode = 'hi-IN') {
+  const cleaned = naturalizeSpeechText(rawText).slice(0, 2000);
+  if (INDIC_SCRIPT_RE.test(cleaned)) {
+    return { text: cleaned, languageCode: requestedLangCode };
+  }
+
+  // Count unambiguous Hinglish/Hindi words before deciding pronunciation mode
+  let hindiHits = 0;
+  const seen = new Set();
+  const words = cleaned.toLowerCase().match(/[a-z]+/g) || [];
+  for (const w of words) {
+    if (ROMAN_HINDI_TO_DEVANAGARI[w] && !AMBIGUOUS_EN_WORDS.has(w) && !seen.has(w)) {
+      seen.add(w);
+      hindiHits += 1;
+    }
+  }
+
+  if (hindiHits >= 2) {
+    const mapped = cleaned.replace(/\b([A-Za-z]+)\b/g, (match) => {
+      const dev = ROMAN_HINDI_TO_DEVANAGARI[match.toLowerCase()];
+      return dev || match;
+    });
+    return { text: mapped, languageCode: 'hi-IN' };
+  }
+
+  // Pure English text: force en-IN phonetics so English words are pronounced accurately
+  return { text: cleaned, languageCode: 'en-IN' };
+}
+
 export async function speakWithBulbul({ text, languageCode = 'hi-IN', speaker, pace, model, temperature } = {}) {
   const lang = getLanguageByCode(languageCode);
   const apiKey = getApiKey();
   const selectedSpeaker = speaker || 'ashwin_en_sports_energetic';
   const selectedModel = model || (selectedSpeaker.includes('_') ? 'bulbul:v4-flash' : 'bulbul:v3');
-  const safePace = Math.min(1.4, Math.max(0.7, Number.isFinite(Number(pace)) ? Number(pace) : 1.08));
-  const safeTemp = Math.min(1.2, Math.max(0.1, Number.isFinite(Number(temperature)) ? Number(temperature) : 0.85));
-  const spokenText = naturalizeSpeechText(text).slice(0, 2000);
+  const safePace = Math.min(1.4, Math.max(0.7, Number.isFinite(Number(pace)) ? Number(pace) : 0.98));
+  const safeTemp = Math.min(1.2, Math.max(0.1, Number.isFinite(Number(temperature)) ? Number(temperature) : 0.65));
+  const prepared = prepareTtsInput(text, lang.code);
 
   if (!apiKey) {
     return {
@@ -533,7 +603,7 @@ export async function speakWithBulbul({ text, languageCode = 'hi-IN', speaker, p
       product: 'Bulbul',
       model: selectedModel,
       speaker: selectedSpeaker,
-      languageCode: lang.code,
+      languageCode: prepared.languageCode,
       audioBase64: null,
       useBrowserFallback: true,
       note: 'Demo mode active — using browser speech synthesis preview. Add SARVAM_API_KEY for live Bulbul TTS.'
@@ -541,12 +611,13 @@ export async function speakWithBulbul({ text, languageCode = 'hi-IN', speaker, p
   }
 
   const payload = {
-    text: spokenText,
-    language_code: lang.code,
+    text: prepared.text,
+    language_code: prepared.languageCode,
     model: selectedModel,
     speaker: selectedSpeaker,
     speech_sample_rate: 24000,
-    pace: safePace
+    pace: safePace,
+    enable_preprocessing: true
   };
 
   if (selectedModel === 'bulbul:v4-flash') {
@@ -574,7 +645,7 @@ export async function speakWithBulbul({ text, languageCode = 'hi-IN', speaker, p
     product: 'Bulbul',
     model: selectedModel,
     speaker: selectedSpeaker,
-    languageCode: lang.code,
+    languageCode: prepared.languageCode,
     audioBase64,
     mimeType: 'audio/wav',
     useBrowserFallback: !audioBase64
