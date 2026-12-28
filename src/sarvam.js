@@ -143,7 +143,12 @@ export async function generatePersonalizedPlan({ profile, languageCode = 'hi-IN'
   const weight = Number(profile.weightKg) || 70;
   const heightCm = Number(profile.heightCm) || 172;
   const bmi = (weight / ((heightCm / 100) ** 2)).toFixed(1);
-  const mode = profile.workoutMode === 'home' ? 'Home Workout (bodyweight / minimal equipment)' : 'Gym Workout (full equipment)';
+  const isSports = profile.workoutMode === 'sports';
+  const mode = profile.workoutMode === 'home'
+    ? 'Home Workout (bodyweight / minimal equipment)'
+    : isSports
+      ? 'Sports Training (explosive power, agility, conditioning for cricket, football, kabaddi, badminton)'
+      : 'Gym Workout (full equipment)';
   const dietType = profile.dietType || 'veg';
   const goal = profile.goal || 'muscle_gain';
 
@@ -151,9 +156,18 @@ export async function generatePersonalizedPlan({ profile, languageCode = 'hi-IN'
     mode: 'demo',
     product: 'Sarvam 105B',
     summary: `Personalized ${mode} & ${dietType.toUpperCase()} Indian diet plan for ${profile.name || 'Athlete'} (Age ${age}, ${weight}kg, ${heightCm}cm, BMI ${bmi}, Goal: ${goal.replace('_', ' ')}).`,
-    calories: goal === 'fat_loss' ? Math.max(1500, Math.round(weight * 24)) : Math.round(weight * 32),
-    proteinGrams: Math.round(weight * 1.6),
-    workoutSplit: profile.workoutMode === 'home'
+    calories: isSports
+      ? Math.round(weight * 36)
+      : goal === 'fat_loss' ? Math.max(1500, Math.round(weight * 24)) : Math.round(weight * 32),
+    proteinGrams: Math.round(weight * (isSports ? 1.8 : 1.6)),
+    workoutSplit: isSports
+      ? [
+          { day: 'Day 1 — Explosive Power', exercises: ['Jump Squats 4×8', 'Kettlebell Swings 4×12', 'Medicine Ball Slams 3×10', 'Broad Jumps 3×6'] },
+          { day: 'Day 2 — Speed & Agility', exercises: ['Lateral Lunges 3×10/side', 'Ladder / Cone Drills 6 rounds', 'Sprint Mountain Climbers 4×30s', '20m Sprints × 8'] },
+          { day: 'Day 3 — Strength & Stability', exercises: ['Single-Leg RDL 3×10/leg', 'Burpee Push-ups 3×10', 'Plank Shoulder Taps 3×40s', 'Bowler Shoulder Raises 3×15'] },
+          { day: 'Day 4 — Match Conditioning', exercises: ['Star Jumps 4×30s', 'Shuttle Runs 6×20m', 'Skill Practice 30 min (bat / ball / court)', 'Cool-down Stretch 10 min'] }
+        ]
+      : profile.workoutMode === 'home'
       ? [
           { day: 'Day 1 — Push', exercises: ['Push-ups 4×12', 'Incline Desk Push-ups 3×15', 'Pike Shoulder Press 3×10', 'Plank 3×45s'] },
           { day: 'Day 2 — Lower', exercises: ['Bodyweight Squats 4×15', 'Reverse Lunges 3×12/leg', 'Glute Bridges 3×15', 'Calf Raises 3×20'] },
@@ -166,7 +180,15 @@ export async function generatePersonalizedPlan({ profile, languageCode = 'hi-IN'
           { day: 'Day 3 — Legs & Core', exercises: ['Barbell/Goblet Squats 4×10', 'Romanian Deadlift 3×10', 'Walking Lunges 3×12/leg', 'Plank 3×60s'] },
           { day: 'Day 4 — Upper Conditioning', exercises: ['Overhead Press 3×10', 'Dumbbell Rows 3×12', 'Push-ups 3×15', 'Incline Walk 20 min'] }
         ],
-    dietPlan: [
+    dietPlan: isSports
+      ? [
+          { meal: 'Breakfast', items: dietType === 'veg' ? 'Poha with peanuts + 1 glass milk + 1 banana' : '3 eggs + 2 multigrain toast + 1 glass milk + 1 banana' },
+          { meal: 'Pre-Training (60–90 min before)', items: '2 bananas or 1 bowl sabudana / dates (4–5) + water — fast carbs for energy' },
+          { meal: 'Post-Training Recovery', items: dietType === 'veg' ? 'Sattu shake or paneer roll + nimbu-pani with a pinch of salt (electrolytes)' : 'Chicken / egg wrap + nimbu-pani with salt & sugar (electrolytes)' },
+          { meal: 'Lunch', items: dietType === 'non_veg' ? 'Rice + chicken curry + dal + curd + salad' : 'Rice + rajma / chole + 2 roti + curd + salad' },
+          { meal: 'Dinner', items: dietType === 'veg' ? 'Moong dal khichdi + paneer bhurji + coconut water' : 'Fish / egg curry + 2 roti + sauteed veggies + coconut water' }
+        ]
+      : [
       { meal: 'Breakfast', items: dietType === 'veg' ? 'Besan chilla (2) + dahi + 1 banana' : '3 boiled/scrambled eggs + 2 multigrain toast + chai (low sugar)' },
       { meal: 'Lunch', items: dietType === 'non_veg' ? '2 roti + grilled chicken/fish curry + dal + cucumber salad' : '2 roti + 1 katori thick dal + 100g paneer bhurji + salad' },
       { meal: 'Evening Snack', items: 'Roasted chana (50g) + black coffee or whey/buttermilk' },
@@ -182,8 +204,9 @@ export async function generatePersonalizedPlan({ profile, languageCode = 'hi-IN'
     `Create a practical Indian fitness & diet plan as strict JSON only (no markdown fences).`,
     `User profile: Name=${profile.name}, Age=${age}, Weight=${weight}kg, Height=${heightCm}cm, BMI=${bmi}, Goal=${goal}, WorkoutMode=${mode}, DietType=${dietType}, PreferredLanguage=${lang.name}.`,
     `Return JSON with EXACT keys:`,
-    `{ "summary": string (2 encouraging lines in Hinglish/English), "calories": number, "proteinGrams": number, "workoutSplit": [{ "day": string, "exercises": [string] }] (4 days), "dietPlan": [{ "meal": string, "items": string }] (4 Indian home-friendly meals: Breakfast, Lunch, Evening Snack, Dinner) }`
-  ].join('\n');
+    `{ "summary": string (2 encouraging lines in Hinglish/English), "calories": number, "proteinGrams": number, "workoutSplit": [{ "day": string, "exercises": [string] }] (4 days), "dietPlan": [{ "meal": string, "items": string }] (${isSports ? '5 Indian sports-nutrition meals: Breakfast, Pre-Training, Post-Training Recovery (with electrolytes like nimbu-pani or coconut water), Lunch, Dinner' : '4 Indian home-friendly meals: Breakfast, Lunch, Evening Snack, Dinner'}) }`,
+    isSports ? `This athlete trains for sports: focus the split on explosive power, speed, agility, injury prevention and match conditioning (cricket, football, kabaddi, badminton), and fuel with higher carbs around training.` : ''
+  ].filter(Boolean).join('\n');
 
   const response = await fetch(`${SARVAM_BASE_URL}/v1/chat/completions`, {
     method: 'POST',

@@ -8,7 +8,7 @@ import {
   BULBUL_V4_COACH_VOICES,
   getLanguageByCode
 } from '../src/languages.js';
-import { naturalizeSpeechText, prepareTtsInput, SARVAM_PRODUCTS } from '../src/sarvam.js';
+import { naturalizeSpeechText, prepareTtsInput, SARVAM_PRODUCTS, generatePersonalizedPlan } from '../src/sarvam.js';
 import { EXERCISES, getExerciseConfig, buildSimulatedFrame, evaluateLandmarks } from '../public/pose.js';
 import { createAppServer } from '../server.js';
 
@@ -68,8 +68,17 @@ describe('22-Exercise Pose Biomechanics Engine', () => {
     assert.equal(EXERCISES.gym.length + EXERCISES.home.length, 22);
   });
 
+  it('defines 10 sports training exercises tagged with the sports they build', () => {
+    assert.equal(EXERCISES.sports.length, 10);
+    for (const ex of EXERCISES.sports) {
+      assert.ok(ex.sport && ex.sport.length > 0, `Missing sport tag for ${ex.id}`);
+    }
+    const ids = [...EXERCISES.gym, ...EXERCISES.home, ...EXERCISES.sports].map((e) => e.id);
+    assert.equal(new Set(ids).size, ids.length, 'Exercise ids must be unique');
+  });
+
   it('simulates and evaluates landmarks cleanly for every exercise', () => {
-    const all = [...EXERCISES.gym, ...EXERCISES.home];
+    const all = [...EXERCISES.gym, ...EXERCISES.home, ...EXERCISES.sports];
     for (const ex of all) {
       const cfg = getExerciseConfig(ex.id);
       assert.ok(cfg.cue && cfg.cue.length > 0, `Missing cue for ${ex.id}`);
@@ -81,6 +90,26 @@ describe('22-Exercise Pose Biomechanics Engine', () => {
         assert.ok(Number.isFinite(evaluation.primaryAngle), `Non-finite angle for ${ex.id}`);
         assert.ok(Array.isArray(evaluation.issues));
       }
+    }
+  });
+});
+
+describe('Sports Training Plan & Diet', () => {
+  it('builds a sports split with pre/post-training fuel in demo mode', async () => {
+    const savedKey = process.env.SARVAM_API_KEY;
+    delete process.env.SARVAM_API_KEY;
+    try {
+      const plan = await generatePersonalizedPlan({
+        profile: { name: 'Chetan', age: 19, weightKg: 70, heightCm: 175, goal: 'muscle_gain', workoutMode: 'sports', dietType: 'veg' }
+      });
+      assert.equal(plan.workoutSplit.length, 4);
+      assert.ok(plan.workoutSplit[0].day.includes('Explosive'));
+      assert.equal(plan.dietPlan.length, 5);
+      assert.ok(plan.dietPlan.some((m) => m.meal.startsWith('Pre-Training')));
+      assert.ok(plan.dietPlan.some((m) => m.meal.startsWith('Post-Training')));
+      assert.equal(plan.proteinGrams, Math.round(70 * 1.8));
+    } finally {
+      if (savedKey !== undefined) process.env.SARVAM_API_KEY = savedKey;
     }
   });
 });

@@ -5,7 +5,7 @@ import {
   evaluateLandmarks,
   buildSimulatedFrame,
   loadMediaPipePose
-} from './pose.js?v=6';
+} from './pose.js?v=7';
 
 const KEYS = {
   logs: 'akhada_logs_v2',
@@ -176,7 +176,7 @@ function updateProfileUI() {
   // Sync Home/Gym segmented buttons
   const mode = p?.workoutMode || state.formMode || 'gym';
   document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
-  el('planMode').textContent = mode === 'home' ? 'Home' : 'Gym';
+  el('planMode').textContent = mode === 'home' ? 'Home' : mode === 'sports' ? 'Sports' : 'Gym';
 }
 
 function updateLiveProfileCalc() {
@@ -662,6 +662,7 @@ function renderExercises() {
     b.type = 'button';
     b.className = `quick-pill ${item.id === state.selectedExercise ? 'active' : ''}`;
     b.textContent = item.label;
+    if (item.sport) b.title = `Builds: ${item.sport}`;
     b.addEventListener('click', () => {
       state.selectedExercise = item.id;
       el('activeExerciseTitle').textContent = item.id;

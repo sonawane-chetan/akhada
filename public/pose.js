@@ -34,10 +34,22 @@ export const EXERCISES = {
     { id: 'Jumping Jacks', label: 'Jumping Jacks', repMetric: 'shoulder', downAngle: 35, upAngle: 112, invertRep: true, simType: 'jumping_jack', cue: 'Land softly on balls of feet.' },
     { id: 'Mountain Climbers', label: 'Mountain Climbers', repMetric: 'knee', downAngle: 108, upAngle: 145, invertRep: false, simType: 'mountain_climber', cue: 'Keep shoulders over wrists and hips steady.' },
     { id: 'Chair Tricep Dips', label: 'Chair Tricep Dips', repMetric: 'elbow', downAngle: 108, upAngle: 145, invertRep: false, simType: 'dip', cue: 'Keep back close to edge; elbows point back.' }
+  ],
+  sports: [
+    { id: 'Jump Squats', label: 'Jump Squats', sport: 'Basketball · Volleyball', repMetric: 'knee', downAngle: 108, upAngle: 155, invertRep: false, simType: 'squat', cue: 'Explode up, land soft with knees tracking over toes.' },
+    { id: 'Lateral Lunges', label: 'Lateral Lunges', sport: 'Kabaddi · Football', repMetric: 'knee', downAngle: 120, upAngle: 152, invertRep: false, simType: 'lunge', cue: 'Sit back into the hip; keep the trailing leg straight.' },
+    { id: 'Kettlebell Swings', label: 'Kettlebell Swings', sport: 'Cricket · Wrestling', repMetric: 'hip', downAngle: 120, upAngle: 158, invertRep: false, simType: 'deadlift', cue: 'Snap the hips — arms just guide the bell.' },
+    { id: 'Single-Leg RDL', label: 'Single-Leg RDL', sport: 'Football · Athletics', repMetric: 'hip', downAngle: 120, upAngle: 158, invertRep: false, simType: 'deadlift', cue: 'Hips square, slow hinge, balance through mid-foot.' },
+    { id: 'Med Ball Slams', label: 'Medicine Ball Slams', sport: 'Boxing · Kabaddi', repMetric: 'elbow', downAngle: 100, upAngle: 152, invertRep: true, simType: 'overhead_press', cue: 'Reach tall, brace core, slam through the hips.' },
+    { id: 'Cricket Shoulder Raises', label: 'Bowler Shoulder Raises', sport: 'Cricket · Badminton', repMetric: 'shoulder', downAngle: 32, upAngle: 72, invertRep: true, simType: 'lateral_raise', cue: 'Controlled raise to shoulder height — protect the rotator cuff.' },
+    { id: 'Burpee Push-ups', label: 'Burpee Push-ups', sport: 'Football · Hockey', repMetric: 'elbow', downAngle: 105, upAngle: 148, invertRep: false, simType: 'pushup', cue: 'Chest to floor in one rigid line, then drive up fast.' },
+    { id: 'Plank Shoulder Taps', label: 'Plank Shoulder Taps', sport: 'Wrestling · Tennis', repMetric: 'hold', downAngle: 0, upAngle: 0, invertRep: false, simType: 'plank', cue: 'Feet wide, hips still — no rocking side to side.' },
+    { id: 'Star Jumps', label: 'Star Jumps', sport: 'Badminton · Athletics', repMetric: 'shoulder', downAngle: 35, upAngle: 112, invertRep: true, simType: 'jumping_jack', cue: 'Fully extend arms and legs, land quietly.' },
+    { id: 'Sprint Climbers', label: 'Sprint Mountain Climbers', sport: 'Football · Kabaddi', repMetric: 'knee', downAngle: 108, upAngle: 145, invertRep: false, simType: 'mountain_climber', cue: 'Drive knees fast, shoulders stacked over wrists.' }
   ]
 };
 
-const ALL_EXERCISES = [...EXERCISES.gym, ...EXERCISES.home];
+const ALL_EXERCISES = [...EXERCISES.gym, ...EXERCISES.home, ...EXERCISES.sports];
 
 export function getExerciseConfig(id) {
   return ALL_EXERCISES.find((e) => e.id === id) || EXERCISES.gym[0];
