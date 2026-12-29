@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Akhada Logo">
   <defs>
-    <linearGradient id="akCoral" x1="14" y1="50" x2="50" y2="10" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#D93822" />
-      <stop offset="55%" stop-color="#F24830" />
-      <stop offset="100%" stop-color="#FF7A5C" />
+    <linearGradient id="akCrimson" x1="14" y1="52" x2="50" y2="10" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#991B1B" />
+      <stop offset="52%" stop-color="#E11D2E" />
+      <stop offset="100%" stop-color="#FF4D5A" />
     </linearGradient>
   </defs>
-  <rect x="2" y="2" width="60" height="60" rx="16" fill="#111113" />
-  <path d="M16 49L29 14.2C29.6 12.6 31 11.5 32.7 11.5H33.3C35 11.5 36.4 12.6 37 14.2L50 49H40.6L33 26.8L25.4 49H16Z" fill="url(#akCoral)" />
-  <path d="M22.5 38.5H43.5L41 44.5H25L22.5 38.5Z" fill="#111113" />
-  <rect x="25.5" y="39.5" width="15" height="4" rx="2" fill="#FFFFFF" />
-  <circle cx="33" cy="20.4" r="2.3" fill="#FFFFFF" />
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="#09090B" stroke="rgba(225,29,46,0.45)" stroke-width="1.5" />
+  <path d="M16 49L29 14.2C29.6 12.6 31 11.5 32.7 11.5H33.3C35 11.5 36.4 12.6 37 14.2L50 49H40.6L33 26.8L25.4 49H16Z" fill="url(#akCrimson)" />
+  <path d="M22.5 38.5H43.5L41 44.5H25L22.5 38.5Z" fill="#09090B" />
+  <rect x="25.5" y="39.5" width="15" height="4" rx="2" fill="#FAFAFA" />
+  <circle cx="33" cy="20.4" r="2.3" fill="#FAFAFA" />
 </svg>

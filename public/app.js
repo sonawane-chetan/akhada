@@ -1060,7 +1060,7 @@ const AIT_MINI_SVG = `
     <circle cx="60" cy="60" r="56" fill="#1E1F22" />
     <rect x="28" y="26" width="64" height="72" rx="30" fill="#E8AE84" />
     <path d="M28 50C28 31 41 21 60 21C79 21 92 31 92 50V44H28V50Z" fill="#141414" />
-    <rect x="25" y="38" width="70" height="12" rx="6" fill="#F24830" />
+    <rect x="25" y="38" width="70" height="12" rx="6" fill="#E11D2E" />
     <path d="M38 59L54 63" stroke="#141414" stroke-width="5" stroke-linecap="round" />
     <path d="M82 59L66 63" stroke="#141414" stroke-width="5" stroke-linecap="round" />
     <circle cx="46" cy="69" r="4.5" fill="#141414" />
@@ -1378,21 +1378,21 @@ function renderAnalytics(range = currentAnalyticsRange) {
   el('trendAreaSvg').innerHTML = `
     <defs>
       <linearGradient id="gEmber" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#d85b38" stop-opacity="0.34"/>
-        <stop offset="100%" stop-color="#d85b38" stop-opacity="0.02"/>
+        <stop offset="0%" stop-color="#e11d2e" stop-opacity="0.42"/>
+        <stop offset="100%" stop-color="#e11d2e" stop-opacity="0.02"/>
       </linearGradient>
       <linearGradient id="gTeal" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#0d9488" stop-opacity="0.30"/>
-        <stop offset="100%" stop-color="#0d9488" stop-opacity="0.02"/>
+        <stop offset="0%" stop-color="#22c55e" stop-opacity="0.28"/>
+        <stop offset="100%" stop-color="#22c55e" stop-opacity="0.02"/>
       </linearGradient>
     </defs>
-    ${[0.25, 0.5, 0.75, 1].map((g) => `<line x1="${padL}" y1="${padT + g * (H - padT - padB)}" x2="${W - padR}" y2="${padT + g * (H - padT - padB)}" stroke="rgba(0,0,0,0.06)" stroke-dasharray="3,4"/>`).join('')}
+    ${[0.25, 0.5, 0.75, 1].map((g) => `<line x1="${padL}" y1="${padT + g * (H - padT - padB)}" x2="${W - padR}" y2="${padT + g * (H - padT - padB)}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3,4"/>`).join('')}
     <path d="${actArea}" fill="url(#gEmber)"/>
     <path d="${carArea}" fill="url(#gTeal)"/>
-    <path d="${actLine}" fill="none" stroke="#d85b38" stroke-width="2.8" stroke-linecap="round"/>
-    <path d="${carLine}" fill="none" stroke="#0d9488" stroke-width="2.4" stroke-linecap="round"/>
-    ${actPts.map((pt, i) => `<circle cx="${pt.x}" cy="${pt.y}" r="${i === actPts.length - 1 ? 5 : 3}" fill="#ffffff" stroke="#d85b38" stroke-width="2.2"/>`).join('')}
-    ${labels.map((lbl, i) => `<text x="${padL + i * stepX}" y="${H - 8}" text-anchor="middle" fill="#6e6e73" font-size="11" font-weight="600">${lbl}</text>`).join('')}
+    <path d="${actLine}" fill="none" stroke="#e11d2e" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="${carLine}" fill="none" stroke="#22c55e" stroke-width="2.4" stroke-linecap="round"/>
+    ${actPts.map((pt, i) => `<circle cx="${pt.x}" cy="${pt.y}" r="${i === actPts.length - 1 ? 5 : 3}" fill="#09090b" stroke="#ff4d5a" stroke-width="2.2"/>`).join('')}
+    ${labels.map((lbl, i) => `<text x="${padL + i * stepX}" y="${H - 8}" text-anchor="middle" fill="#a1a1aa" font-size="11" font-weight="600">${lbl}</text>`).join('')}
   `;
 
   // 3. Rounded Pill Bar Chart (7-day Distance)
@@ -1405,17 +1405,17 @@ function renderAnalytics(range = currentAnalyticsRange) {
   const goalY = H - padB - (goalKmDaily / maxKm) * (H - padT - padB);
   const slotW = (W - 36) / 7;
   el('distanceBarsSvg').innerHTML = `
-    <line x1="18" y1="${goalY.toFixed(1)}" x2="${W - 18}" y2="${goalY.toFixed(1)}" stroke="#d85b38" stroke-width="1.5" stroke-dasharray="4,4" opacity="0.7"/>
-    <text x="${W - 18}" y="${(goalY - 5).toFixed(1)}" text-anchor="end" fill="#d85b38" font-size="10" font-weight="700">Goal ${goalKmDaily.toFixed(1)}km</text>
+    <line x1="18" y1="${goalY.toFixed(1)}" x2="${W - 18}" y2="${goalY.toFixed(1)}" stroke="#ff4d5a" stroke-width="1.5" stroke-dasharray="4,4" opacity="0.8"/>
+    <text x="${W - 18}" y="${(goalY - 5).toFixed(1)}" text-anchor="end" fill="#ff4d5a" font-size="10" font-weight="700">Goal ${goalKmDaily.toFixed(1)}km</text>
     ${dayKms.map((v, i) => {
       const h = Math.max(8, (v / maxKm) * (H - padT - padB));
       const x = 18 + i * slotW + slotW * 0.25;
       const y = H - padB - h;
       const bw = slotW * 0.5;
-      const fill = v >= goalKmDaily ? '#0d9488' : '#18181b';
-      return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="10" fill="${i === 6 ? '#d85b38' : fill}"/>
-        <text x="${(x + bw / 2).toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle" fill="#6e6e73" font-size="9.5" font-weight="700">${v.toFixed(1)}</text>
-        <text x="${(x + bw / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#6e6e73" font-size="11" font-weight="700">${dayNames[i]}</text>`;
+      const fill = v >= goalKmDaily ? '#22c55e' : '#3f3f46';
+      return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="10" fill="${i === 6 ? '#e11d2e' : fill}"/>
+        <text x="${(x + bw / 2).toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle" fill="#f4f4f5" font-size="9.5" font-weight="700">${v.toFixed(1)}</text>
+        <text x="${(x + bw / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#a1a1aa" font-size="11" font-weight="700">${dayNames[i]}</text>`;
     }).join('')}
   `;
 
@@ -1428,21 +1428,21 @@ function renderAnalytics(range = currentAnalyticsRange) {
 
   const r = 48, c = 2 * Math.PI * r;
   const segs = [
-    { label: 'Strength & Form', val: strengthN, color: '#d85b38' },
-    { label: 'Cardio / Runs', val: cardioN, color: '#0d9488' },
-    { label: 'Desi Nutrition', val: dietN, color: '#18181b' }
+    { label: 'Strength & Form', val: strengthN, color: '#e11d2e' },
+    { label: 'Cardio / Runs', val: cardioN, color: '#22c55e' },
+    { label: 'Desi Nutrition', val: dietN, color: '#e4e4e7' }
   ];
   let offset = 0;
   el('activityDonutSvg').innerHTML = `
-    <circle cx="70" cy="70" r="${r}" fill="none" stroke="#e7e7e4" stroke-width="18"/>
+    <circle cx="70" cy="70" r="${r}" fill="none" stroke="#26262f" stroke-width="18"/>
     ${segs.map((s) => {
       const len = (s.val / totalN) * c;
       const out = `<circle cx="70" cy="70" r="${r}" fill="none" stroke="${s.color}" stroke-width="18" stroke-dasharray="${len.toFixed(2)} ${(c - len).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 70 70)"/>`;
       offset += len;
       return out;
     }).join('')}
-    <text x="70" y="68" text-anchor="middle" fill="#141414" font-size="19" font-weight="800">${totalN}</text>
-    <text x="70" y="84" text-anchor="middle" fill="#6e6e73" font-size="10" font-weight="700">MIX</text>
+    <text x="70" y="68" text-anchor="middle" fill="#fafafa" font-size="19" font-weight="800">${totalN}</text>
+    <text x="70" y="84" text-anchor="middle" fill="#a1a1aa" font-size="10" font-weight="700">MIX</text>
   `;
   el('donutLegend').innerHTML = segs.map((s) => `
     <div class="legend-row">
@@ -1463,9 +1463,9 @@ function renderAnalytics(range = currentAnalyticsRange) {
   const wPts = wSeries.map((d, i) => ({ x: 22 + i * wStep, y: wH - 26 - ((d.kg - wMin) / Math.max(0.5, wMax - wMin)) * (wH - 46) }));
   const wLine = buildSmoothPath(wPts);
   el('weightLineSvg').innerHTML = `
-    <path d="${wLine}" fill="none" stroke="#18181b" stroke-width="2.6" stroke-linecap="round"/>
-    ${wPts.map((pt, i) => `<circle cx="${pt.x}" cy="${pt.y}" r="${i === wPts.length - 1 ? 5 : 3}" fill="#d85b38" stroke="#ffffff" stroke-width="2"/>
-      <text x="${pt.x}" y="${wH - 8}" text-anchor="middle" fill="#6e6e73" font-size="10" font-weight="600">${wSeries[i].date}</text>`).join('')}
+    <path d="${wLine}" fill="none" stroke="#fafafa" stroke-width="2.6" stroke-linecap="round"/>
+    ${wPts.map((pt, i) => `<circle cx="${pt.x}" cy="${pt.y}" r="${i === wPts.length - 1 ? 5 : 3}" fill="#e11d2e" stroke="#09090b" stroke-width="2"/>
+      <text x="${pt.x}" y="${wH - 8}" text-anchor="middle" fill="#a1a1aa" font-size="10" font-weight="600">${wSeries[i].date}</text>`).join('')}
   `;
 }
 
@@ -1652,12 +1652,12 @@ function renderRunRoute(coords, totalKm = 5.0, title = 'Sample 5K City Loop') {
     elevSvg.innerHTML = `
       <defs>
         <linearGradient id="elevFill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#f24830" stop-opacity="0.24" />
-          <stop offset="100%" stop-color="#f24830" stop-opacity="0.01" />
+          <stop offset="0%" stop-color="#e11d2e" stop-opacity="0.34" />
+          <stop offset="100%" stop-color="#e11d2e" stop-opacity="0.02" />
         </linearGradient>
       </defs>
       <polygon points="0,94 ${ptsStr} 280,94" fill="url(#elevFill)" />
-      <polyline points="${ptsStr}" fill="none" stroke="#f24830" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />`;
+      <polyline points="${ptsStr}" fill="none" stroke="#e11d2e" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />`;
   }
 
   const splitsEl = el('runSplitChips');
@@ -1730,10 +1730,10 @@ function renderProfileDashboard() {
       const x = 22 + i * 56;
       const h = Math.max(10, Math.round((d.val / maxV) * 118));
       const y = 138 - h;
-      const fill = i === 6 ? '#f24830' : '#111113';
-      return `<rect x="${x}" y="${y}" width="32" height="${h}" rx="10" fill="${fill}" opacity="${i === 6 ? 1 : 0.14}" />
-        <text x="${x + 16}" y="${y - 6}" text-anchor="middle" fill="#111113" font-size="10" font-weight="700" font-family="JetBrains Mono">${d.val.toFixed(1)}</text>
-        <text x="${x + 16}" y="158" text-anchor="middle" fill="#6e6e73" font-size="11" font-weight="600">${d.label}</text>`;
+      const fill = i === 6 ? '#e11d2e' : '#3f3f46';
+      return `<rect x="${x}" y="${y}" width="32" height="${h}" rx="10" fill="${fill}" opacity="${i === 6 ? 1 : 0.88}" />
+        <text x="${x + 16}" y="${y - 6}" text-anchor="middle" fill="#f4f4f5" font-size="10" font-weight="700" font-family="JetBrains Mono">${d.val.toFixed(1)}</text>
+        <text x="${x + 16}" y="158" text-anchor="middle" fill="#a1a1aa" font-size="11" font-weight="600">${d.label}</text>`;
     }).join('');
   }
 
