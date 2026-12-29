@@ -44,7 +44,7 @@ function loadEnvFile() {
   }
 }
 
-loadEnvFile();
+// Environment file is loaded only when started directly (not when imported by tests)
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -59,38 +59,67 @@ const MIME_TYPES = {
 const MAX_TEXT_BODY_BYTES = 128 * 1024; // 128 KB for JSON text routes
 const MAX_AUDIO_BODY_BYTES = 12 * 1024 * 1024; // 12 MB only for audio routes
 const RATE_LIMIT_MAX = 60; // requests per minute per IP on POST /api/*
+const HEAVY_RATE_LIMIT_MAX = 20; // stricter limit for expensive multi-API routes
+const GLOBAL_RATE_LIMIT_MAX = 300; // global safety cap per minute
+const HEAVY_ROUTES = new Set(['/api/voice-log', '/api/plan', '/api/form-analyze']);
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const ALLOWED_SPEAKERS = new Set([
   ...BULBUL_V4_COACH_VOICES.map((v) => v.id),
   ...BULBUL_V3_SPEAKERS.map((v) => v.id)
 ]);
 const ALLOWED_ORIGINS = new Set([
-  'https://akhada.code-host.online'
+  'https://akhada.code-host.online',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000'
 ]);
 
 const ALLOWED_AUDIO_MIMES = new Set([
   'audio/webm', 'audio/wav', 'audio/x-wav', 'audio/mp4', 'audio/m4a', 'audio/x-m4a', 'audio/mpeg', 'audio/ogg'
 ]);
 
+const CSP_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com data:",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' data: blob:",
+  "connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com https://akhada.code-host.online",
+  "frame-src https://sketchfab.com https://*.sketchfab.com https://open.spotify.com",
+  "worker-src 'self' blob:",
+  "base-uri 'self'",
+  "form-action 'self'"
+].join('; ');
+
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'X-Frame-Options': 'SAMEORIGIN',
-  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains'
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'Content-Security-Policy': CSP_POLICY,
+  'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(self), accelerometer=(), gyroscope=()'
 };
 
 const ipRateBuckets = new Map();
+let globalRateTimestamps = [];
 
-function checkRateLimit(ip) {
+function checkRateLimit(ip, pathname = '') {
   const now = Date.now();
-  const entry = ipRateBuckets.get(ip) || [];
+  globalRateTimestamps = globalRateTimestamps.filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
+  if (globalRateTimestamps.length >= GLOBAL_RATE_LIMIT_MAX) {
+    return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((RATE_LIMIT_WINDOW_MS - (now - globalRateTimestamps[0])) / 1000)) };
+  }
+  const bucketKey = HEAVY_ROUTES.has(pathname) ? `${ip}:heavy` : ip;
+  const maxReqs = HEAVY_ROUTES.has(pathname) ? HEAVY_RATE_LIMIT_MAX : RATE_LIMIT_MAX;
+  const entry = ipRateBuckets.get(bucketKey) || [];
   const fresh = entry.filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
-  if (fresh.length >= RATE_LIMIT_MAX) {
-    ipRateBuckets.set(ip, fresh);
+  if (fresh.length >= maxReqs) {
+    ipRateBuckets.set(bucketKey, fresh);
     return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((RATE_LIMIT_WINDOW_MS - (now - fresh[0])) / 1000)) };
   }
   fresh.push(now);
-  ipRateBuckets.set(ip, fresh);
+  globalRateTimestamps.push(now);
+  ipRateBuckets.set(bucketKey, fresh);
   if (ipRateBuckets.size > 500) {
     for (const [k, times] of ipRateBuckets.entries()) {
       if (!times.length || now - times[times.length - 1] > RATE_LIMIT_WINDOW_MS) ipRateBuckets.delete(k);
@@ -111,14 +140,8 @@ function getCorsHeaders(req) {
     'Vary': 'Origin'
   };
   if (!origin) return headers;
-  try {
-    const u = new URL(origin);
-    const isLocal = u.hostname === 'localhost' || u.hostname === '127.0.0.1';
-    if (ALLOWED_ORIGINS.has(origin) || isLocal) {
-      headers['Access-Control-Allow-Origin'] = origin;
-    }
-  } catch {
-    // ignore malformed Origin header
+  if (ALLOWED_ORIGINS.has(origin)) {
+    headers['Access-Control-Allow-Origin'] = origin;
   }
   return headers;
 }
@@ -221,8 +244,7 @@ function serveStaticFile(req, reqPath, res) {
 }
 
 function getClientIp(req) {
-  const fwd = req.headers['x-forwarded-for'];
-  if (typeof fwd === 'string' && fwd.trim()) return fwd.split(',')[0].trim();
+  // Rely on socket remoteAddress (avoid trusting client-spoofable leftmost X-Forwarded-For)
   return req.socket?.remoteAddress || 'unknown';
 }
 
@@ -248,7 +270,7 @@ export function createAppServer() {
         if (!ct.includes('application/json')) {
           return sendJson(req, res, 415, { ok: false, error: 'Content-Type must be application/json.' });
         }
-        const limit = checkRateLimit(getClientIp(req));
+        const limit = checkRateLimit(getClientIp(req), pathname);
         if (!limit.allowed) {
           return sendJson(
             req,
@@ -438,6 +460,7 @@ export function createAppServer() {
         const buddy = await buddyChatHinglish({
           message,
           mood,
+          languageCode: String(body.languageCode || 'hi-IN'),
           profile: body.profile && typeof body.profile === 'object' ? body.profile : {},
           exerciseContext: String(body.exerciseContext || '').slice(0, 80),
           history: body.history
@@ -477,6 +500,7 @@ export function createAppServer() {
 
 const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === __filename;
 if (isDirectRun) {
+  loadEnvFile();
   const PORT = Number(process.env.PORT) || 3000;
   const server = createAppServer();
   server.requestTimeout = 40000;

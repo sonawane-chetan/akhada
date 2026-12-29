@@ -134,7 +134,7 @@ function normalizePrismResponse(data, fallbackState) {
 
   const rawProbs = recQuestion?.probabilities || recQuestion?.scores || null;
   if (!rawProbs || typeof rawProbs !== 'object') {
-    return { ...buildDemoReadiness(fallbackState), mode: 'fallback-heuristic', raw: data };
+    return { ...buildDemoReadiness(fallbackState), mode: 'fallback-heuristic' };
   }
 
   const probabilities = {
@@ -348,8 +348,11 @@ export async function analyzeFormSetWithSarvam({ exercise, workoutMode, reps, du
   }
 
   const data = await response.json();
+  if (data?.choices?.[0]?.finish_reason === 'length') {
+    console.warn('[Sarvam 105B form-analyze] finish_reason=length');
+  }
   const analysis = data?.choices?.[0]?.message?.content?.trim() || 'Set complete! Keep your form crisp next round.';
-  const readiness = readyRes.status === 'fulfilled' ? readyRes.value : buildDemoReadiness(summaryState);
+  const readiness = readyRes.status === 'fulfilled' ? readyRes.value : null;
 
   return {
     mode: 'live',
@@ -362,8 +365,9 @@ export async function analyzeFormSetWithSarvam({ exercise, workoutMode, reps, du
   };
 }
 
-export async function buddyChatHinglish({ message, mood = 'strict', profile = {}, exerciseContext = '', history = [] }) {
+export async function buddyChatHinglish({ message, mood = 'strict', languageCode = 'hi-IN', profile = {}, exerciseContext = '', history = [] }) {
   const apiKey = getApiKey();
+  const lang = getLanguageByCode(languageCode);
 
   if (!apiKey) {
     const toneLine = mood === 'calm'
@@ -384,8 +388,14 @@ export async function buddyChatHinglish({ message, mood = 'strict', profile = {}
       ? 'high-energy, pumped-up gym spotter — intense motivation, positive fire, no negativity'
       : 'STRICT, disciplined, no-excuses Indian gym ustad — tough love, direct commands, zero sugarcoating';
 
+  const langInstruction = NON_HINDI_INDIC_CODES.has(lang.code)
+    ? `Respond in natural ${lang.name} (${lang.code}) with clear everyday gym words.`
+    : lang.code === 'en-IN'
+      ? 'Respond in sharp, natural Indian English.'
+      : 'Speak in sharp, natural Hinglish (Roman Hindi + English).';
+
   const systemPrompt = [
-    `You are "Amit Bhai" — an Indian gym coach speaking in sharp, natural Hinglish (Roman Hindi + English).`,
+    `You are "Amit Bhai" — an Indian gym coach. ${langInstruction}`,
     `Current coaching attitude: ${moodTone}.`,
     `User: ${profile.name || 'Athlete'}, Goal: ${profile.goal || 'fitness'}, Mode: ${profile.workoutMode || 'gym'}, Diet: ${profile.dietType || 'veg'}, Current Exercise: ${exerciseContext || 'General workout'}.`,
     `ALWAYS directly answer the user's specific question (e.g. if they ask for vegetarian protein, list real budget Indian foods like paneer, soya chunks, dal, roasted chana, curd, sprouts with protein amounts; if they ask for a 15-min challenge, give exact moves & reps; if they mention sharp pain, tell them to stop immediately and consult a physio).`,
@@ -683,10 +693,16 @@ export function prepareTtsInput(rawText, requestedLangCode = 'hi-IN') {
   return { text: cleaned, languageCode: 'en-IN' };
 }
 
+const ttsCache = new Map();
+const TTS_CACHE_MAX = 25;
+
 export async function speakWithBulbul({ text, languageCode = 'hi-IN', speaker, pace, model, temperature } = {}) {
   const lang = getLanguageByCode(languageCode);
   const apiKey = getApiKey();
-  const selectedSpeaker = speaker || 'ashwin_en_sports_energetic';
+  const defaultSpeaker = NON_HINDI_INDIC_CODES.has(lang.code) && lang.speaker
+    ? lang.speaker
+    : 'ashwin_en_sports_energetic';
+  const selectedSpeaker = speaker || defaultSpeaker;
   const selectedModel = model || (selectedSpeaker.includes('_') ? 'bulbul:v4-flash' : 'bulbul:v3');
   const safePace = Math.min(1.4, Math.max(0.7, Number.isFinite(Number(pace)) ? Number(pace) : 0.98));
   const safeTemp = Math.min(1.0, Math.max(0.1, Number.isFinite(Number(temperature)) ? Number(temperature) : 0.65));
@@ -703,6 +719,12 @@ export async function speakWithBulbul({ text, languageCode = 'hi-IN', speaker, p
       useBrowserFallback: true,
       note: 'Demo mode active — using browser speech synthesis preview. Add SARVAM_API_KEY for live Bulbul TTS.'
     };
+  }
+
+  const cacheKey = `${selectedModel}|${selectedSpeaker}|${prepared.languageCode}|${safePace.toFixed(2)}|${safeTemp.toFixed(2)}|${prepared.text}`;
+  const cached = ttsCache.get(cacheKey);
+  if (cached) {
+    return { ...cached, cached: true };
   }
 
   const payload = {
@@ -735,7 +757,7 @@ export async function speakWithBulbul({ text, languageCode = 'hi-IN', speaker, p
 
   const data = await response.json();
   const audioBase64 = Array.isArray(data?.audios) ? data.audios[0] : null;
-  return {
+  const result = {
     mode: 'live',
     product: 'Bulbul',
     model: selectedModel,
@@ -745,6 +767,13 @@ export async function speakWithBulbul({ text, languageCode = 'hi-IN', speaker, p
     mimeType: 'audio/wav',
     useBrowserFallback: !audioBase64
   };
+  if (audioBase64) {
+    if (ttsCache.size >= TTS_CACHE_MAX) {
+      ttsCache.delete(ttsCache.keys().next().value);
+    }
+    ttsCache.set(cacheKey, result);
+  }
+  return result;
 }
 
 export async function translateWithMayura({ input, sourceLanguageCode = 'auto', targetLanguageCode = 'en-IN' }) {

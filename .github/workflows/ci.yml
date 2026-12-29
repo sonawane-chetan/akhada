@@ -9,14 +9,17 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: ['20', '22']
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Setup Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: ${{ matrix.node-version }}
 
       - name: Syntax Check
         run: |
@@ -25,6 +28,7 @@ jobs:
           node --check src/languages.js
           node --check public/app.js
           node --check public/pose.js
+          node --check public/voices.js
           node --check tests/akhada.test.js
 
       - name: Run Automated Tests

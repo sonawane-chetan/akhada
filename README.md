@@ -11,13 +11,7 @@ Built for the **Sarvam Year-End Hackathon (Resolution 02: Hit the Gym)**.
 
 ---
 
-## Screenshots
-
-| Dashboard & Health Essentials | Fitness Analytics | 32-Exercise Form Check |
-| :---: | :---: | :---: |
-| ![Akhada Dashboard](docs/dashboard.png) | ![Akhada Fitness Analytics](docs/analytics.png) | ![Akhada Form Check](docs/formcheck.png) |
-
----
+> *Note: Live UI uses the matte black & crimson red gym theme ([akhada.code-host.online](https://akhada.code-host.online)) and local browser storage (`localStorage`) for instant, frictionless demo sign-in.*
 
 ## What Makes Akhada Different
 

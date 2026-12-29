@@ -1,12 +1,6 @@
 // Real-time Pose Form Check & Biomechanics Engine for Akhada
-// Covers 22 Gym & Home exercises with smooth kinematics, accurate per-exercise
+// Covers 32 Gym, Home & Sports exercises with smooth kinematics, accurate per-exercise
 // rep counting (flexion, abduction/overhead, and isometric hold), and live angle callouts.
-
-const CONNECTIONS = [
-  [11, 12], [11, 13], [13, 15], [12, 14], [14, 16],
-  [11, 23], [12, 24], [23, 24],
-  [23, 25], [25, 27], [24, 26], [26, 28]
-];
 
 export const EXERCISES = {
   gym: [

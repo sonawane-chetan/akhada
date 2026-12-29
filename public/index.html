@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=18" />
+  <link rel="stylesheet" href="/styles.css?v=19" />
 </head>
 <body>
   <!-- Sticky Top Navigation Bar -->
@@ -652,7 +652,7 @@
         </div>
         <div class="btn-row">
           <select id="planTranslateSelect" class="nav-select compact" aria-label="Translate plan language"></select>
-          <button type="button" id="translatePlanBtn" class="btn btn-secondary btn-sm">Translate</button>
+          <button type="button" id="translatePlanBtn" class="btn btn-secondary btn-sm">Translate Summary</button>
           <button type="button" id="generatePlanBtn" class="btn btn-primary">Generate My Plan</button>
         </div>
       </div>
@@ -1061,6 +1061,7 @@
             <div><strong id="profTotalKm" class="mono">0.0</strong><span>Total km</span></div>
             <div><strong id="profTotalSets" class="mono">0</strong><span>Form Sets</span></div>
             <div><strong id="profStreak" class="mono">1d</strong><span>Streak</span></div>
+            <button type="button" id="bannerLogoutBtn" class="btn btn-secondary btn-sm hidden" style="align-self:center;">Sign Out</button>
           </div>
         </div>
         <div class="strip-row strip-4" style="border-top:1px solid var(--border);">
@@ -1260,6 +1261,6 @@
     <strong>AKHADA</strong> · Your Personal Gym &amp; Fitness Companion · <a href="/voices" style="color:var(--crimson-bright);text-decoration:none;font-weight:700;">Voice Studio</a>
   </footer>
 
-  <script type="module" src="/app.js?v=25"></script>
+  <script type="module" src="/app.js?v=26"></script>
 </body>
 </html>

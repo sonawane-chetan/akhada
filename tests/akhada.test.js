@@ -8,7 +8,17 @@ import {
   BULBUL_V4_COACH_VOICES,
   getLanguageByCode
 } from '../src/languages.js';
-import { naturalizeSpeechText, prepareTtsInput, SARVAM_PRODUCTS, generatePersonalizedPlan } from '../src/sarvam.js';
+import {
+  naturalizeSpeechText,
+  prepareTtsInput,
+  SARVAM_PRODUCTS,
+  generatePersonalizedPlan,
+  coachWithSarvam105B,
+  evaluateReadinessWithPrism,
+  speakWithBulbul,
+  translateWithMayura,
+  transcribeWithSaaras
+} from '../src/sarvam.js';
 import { EXERCISES, getExerciseConfig, buildSimulatedFrame, evaluateLandmarks } from '../public/pose.js';
 import { createAppServer } from '../server.js';
 
@@ -215,5 +225,112 @@ describe('HTTP Server & API Smoke Tests', () => {
       body: JSON.stringify({ profile: { weightKg: -1000, heightCm: 170 } })
     });
     assert.equal(badWeight.status, 400);
+  });
+
+  it('enforces CSP, traversal 403/404, 413 payload limit, and restricted CORS', async () => {
+    const health = await fetch(`${baseUrl}/api/health`, {
+      headers: { Origin: 'https://evil.example' }
+    });
+    assert.equal(health.status, 200);
+    assert.ok(health.headers.get('content-security-policy')?.includes("default-src 'self'"));
+    assert.equal(health.headers.get('access-control-allow-origin'), null);
+
+    const notFound = await fetch(`${baseUrl}/api/nonexistent`);
+    assert.equal(notFound.status, 404);
+
+    const traversal = await fetch(`${baseUrl}/..%2fpackage.json`);
+    assert.ok(traversal.status === 403 || traversal.status === 404);
+
+    const huge = await fetch(`${baseUrl}/api/readiness`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ state: 'x'.repeat(140 * 1024) })
+    });
+    assert.equal(huge.status, 413);
+  });
+});
+
+describe('Mocked Live Sarvam API Contract Tests', () => {
+  const origFetch = globalThis.fetch;
+  const origKey = process.env.SARVAM_API_KEY;
+
+  before(() => {
+    process.env.SARVAM_API_KEY = 'test-mock-key-only';
+  });
+
+  after(() => {
+    globalThis.fetch = origFetch;
+    if (origKey === undefined) delete process.env.SARVAM_API_KEY;
+    else process.env.SARVAM_API_KEY = origKey;
+  });
+
+  it('sends reasoning_effort: null and max_tokens to sarvam-105b', async () => {
+    let sentBody = null;
+    globalThis.fetch = async (url, opts) => {
+      sentBody = JSON.parse(opts.body);
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'Sun! Form tight rakh.' }, finish_reason: 'stop' }] }), { status: 200 });
+    };
+    const out = await coachWithSarvam105B({ message: '3x10 squats', languageCode: 'hi-IN' });
+    assert.equal(out.mode, 'live');
+    assert.equal(sentBody.model, 'sarvam-105b');
+    assert.equal(sentBody.reasoning_effort, null);
+    assert.ok(sentBody.max_tokens >= 380);
+  });
+
+  it('retries once on HTTP 500 and parses Sarvam Prism response', async () => {
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls += 1;
+      if (calls === 1) return new Response('upstream err', { status: 500 });
+      return new Response(JSON.stringify({
+        answers: {
+          recommendation: { choice: 'deload', probabilities: { push_heavier: 0.05, maintain: 0.2, deload: 0.7, rest_day: 0.05 } },
+          injury_risk: { probabilities: { yes: 0.62, no: 0.38 } }
+        }
+      }), { status: 200 });
+    };
+    const r = await evaluateReadinessWithPrism({ state: 'shoulder tight' });
+    assert.equal(calls, 2);
+    assert.equal(r.recommendation, 'deload');
+    assert.equal(r.injuryRisk.flagged, true);
+  });
+
+  it('clamps bulbul temperature <= 1.0, caches audio, sends mayura model and codemix STT', async () => {
+    let ttsCalls = 0;
+    let lastTtsBody = null;
+    let lastTrBody = null;
+    let lastSttMode = null;
+
+    globalThis.fetch = async (url, opts) => {
+      if (url.includes('/text-to-speech')) {
+        ttsCalls += 1;
+        lastTtsBody = JSON.parse(opts.body);
+        return new Response(JSON.stringify({ audios: ['AAAA'] }), { status: 200 });
+      }
+      if (url.includes('/translate')) {
+        lastTrBody = JSON.parse(opts.body);
+        return new Response(JSON.stringify({ translated_text: 'Vanakkam' }), { status: 200 });
+      }
+      if (url.includes('/speech-to-text')) {
+        lastSttMode = opts.body.get('mode');
+        return new Response(JSON.stringify({ transcript: 'aaj leg day' }), { status: 200 });
+      }
+      throw new Error(`Unexpected URL ${url}`);
+    };
+
+    const s1 = await speakWithBulbul({ text: 'Cache test cue', languageCode: 'hi-IN', temperature: 1.9 });
+    const s2 = await speakWithBulbul({ text: 'Cache test cue', languageCode: 'hi-IN', temperature: 1.9 });
+    assert.equal(lastTtsBody.temperature, 1.0);
+    assert.equal(ttsCalls, 1);
+    assert.equal(s2.cached, true);
+    assert.equal(s1.audioBase64, 'AAAA');
+
+    await translateWithMayura({ input: '**Hello**', targetLanguageCode: 'ta-IN' });
+    assert.equal(lastTrBody.model, 'mayura:v1');
+    assert.equal(lastTrBody.input, 'Hello');
+
+    const stt = await transcribeWithSaaras({ audioBuffer: Buffer.from('abc'), languageCode: 'hi-IN' });
+    assert.equal(lastSttMode, 'codemix');
+    assert.equal(stt.transcript, 'aaj leg day');
   });
 });

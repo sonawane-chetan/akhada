@@ -19,7 +19,6 @@ const KEYS = {
   water: 'akhada_water_v2',
   weights: 'akhada_weights_v2',
   prs: 'akhada_prs_v2',
-  mealsDone: 'akhada_meals_done_v2',
   mealLog: 'akhada_meal_log_v3'
 };
 
@@ -128,6 +127,9 @@ function switchView(viewName) {
   if (viewName !== 'formcheck' && (state.poseRunning || state.simRunning)) {
     stopCameraOrSim(true);
   }
+  if (activeRecorder) {
+    try { activeRecorder.stop(); } catch {}
+  }
   document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
   document.querySelectorAll('.nav-btn, .mnav-btn').forEach((b) => b.classList.remove('active'));
   const target = el(`view-${viewName}`);
@@ -181,6 +183,7 @@ function updateProfileUI() {
     el('profMode').value = p.workoutMode || 'gym';
     el('profDiet').value = p.dietType || 'veg';
     if (el('logoutBtn')) el('logoutBtn').classList.remove('hidden');
+    if (el('bannerLogoutBtn')) el('bannerLogoutBtn').classList.remove('hidden');
     updateLiveProfileCalc();
   } else {
     if (authLabel) authLabel.textContent = 'Sign In';
@@ -192,6 +195,7 @@ function updateProfileUI() {
     if (el('kpiProtein')) el('kpiProtein').textContent = '—';
     if (el('planProfileSummary')) el('planProfileSummary').textContent = 'Complete your Profile for exact calories, protein, and exercises.';
     if (el('logoutBtn')) el('logoutBtn').classList.add('hidden');
+    if (el('bannerLogoutBtn')) el('bannerLogoutBtn').classList.add('hidden');
   }
 
   // Sync Home/Gym segmented buttons
@@ -285,7 +289,7 @@ el('profileForm').addEventListener('submit', async (e) => {
   switchView('plan');
 });
 
-el('logoutBtn').addEventListener('click', () => {
+function performLogout() {
   const keysToRemove = [
     KEYS.auth, KEYS.profile, KEYS.plan, KEYS.logs, KEYS.runs,
     KEYS.water, KEYS.weights, KEYS.prs, KEYS.setsCount, KEYS.mealLog, KEYS.playlists
@@ -310,7 +314,10 @@ el('logoutBtn').addEventListener('click', () => {
   renderMealTracker();
   renderSavedPlaylists();
   el('profileStatus').textContent = 'Signed out cleanly. Local session data cleared.';
-});
+}
+
+el('logoutBtn').addEventListener('click', performLogout);
+el('bannerLogoutBtn')?.addEventListener('click', performLogout);
 
 document.querySelectorAll('[data-mode]').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -900,7 +907,6 @@ function renderCoach(coach) {
   state.lastReply = coach.reply || '';
   el('coachCard').classList.remove('hidden');
   el('coachReply').textContent = state.lastReply;
-  if (el('coachMeta')) el('coachMeta').textContent = `${coach.product} · ${coach.mode === 'live' ? 'Live' : 'Demo'}`;
   el('translationBox').classList.add('hidden');
   el('ttsAudio').classList.add('hidden');
 }
@@ -978,10 +984,21 @@ async function speakText(text, audioEl) {
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
       u.lang = state.currentLanguage;
+      if (audioEl?.id === 'buddyAudio') {
+        u.onstart = () => setAitSpeaking(true);
+        u.onend = () => setAitSpeaking(false);
+        u.onerror = () => setAitSpeaking(false);
+      }
       window.speechSynthesis.speak(u);
     }
   } catch (err) {
-    setStatus(`Audio error: ${err.message}`);
+    if (audioEl?.id === 'formAudio' && el('camStatus')) {
+      el('camStatus').textContent = `Audio error: ${err.message}`;
+    } else if (audioEl?.id === 'buddyAudio') {
+      appendBuddyBubble('buddy', `Audio error: ${err.message}`);
+    } else {
+      setStatus(`Audio error: ${err.message}`);
+    }
   }
 }
 
@@ -1603,6 +1620,7 @@ async function sendBuddyMessage(message) {
       body: JSON.stringify({
         message,
         mood: state.coachMood || 'strict',
+        languageCode: state.currentLanguage,
         profile: state.profile || {},
         exerciseContext: state.selectedExercise,
         history: state.buddyHistory
@@ -1857,12 +1875,22 @@ function renderAnalytics(range = currentAnalyticsRange) {
     ${labels.map((lbl, i) => `<text x="${padL + i * stepX}" y="${H - 8}" text-anchor="middle" fill="#a1a1aa" font-size="11" font-weight="600">${lbl}</text>`).join('')}
   `;
 
-  // 3. Rounded Pill Bar Chart (7-day Distance)
+  // 3. Rounded Pill Bar Chart (real 7-day Distance from saved runs)
   const dayNames = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-  const dayKms = [1.8, 3.2, 2.5, 4.1, 2.9, 3.8, Number((runs.filter((r) => r.date === getTodayKey()).reduce((s, r) => s + Number(r.km || 0), 0) || goalKmDaily * 0.75).toFixed(1))];
+  const todayDt = new Date();
+  const dayKms = [];
+  const dayLabelsReal = [];
+  for (let i = 6; i >= 0; i -= 1) {
+    const dt = new Date(todayDt);
+    dt.setDate(todayDt.getDate() - i);
+    const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    const kmSum = runs.filter((r) => r.date === key).reduce((s, r) => s + Number(r.km || 0), 0);
+    dayKms.push(Number(kmSum.toFixed(1)));
+    dayLabelsReal.push(dayNames[dt.getDay()]);
+  }
   const barSum = dayKms.reduce((a, b) => a + b, 0);
   el('barsStat').textContent = `${barSum.toFixed(1)} km`;
-  el('barsAvgChip').textContent = `Avg ${(barSum / 7).toFixed(1)} km/day`;
+  el('barsAvgChip').textContent = barSum > 0 ? `Avg ${(barSum / 7).toFixed(1)} km/day` : 'Log a run to track';
   const maxKm = Math.max(...dayKms, goalKmDaily, 2) * 1.18;
   const goalY = H - padB - (goalKmDaily / maxKm) * (H - padT - padB);
   const slotW = (W - 36) / 7;
@@ -1870,14 +1898,14 @@ function renderAnalytics(range = currentAnalyticsRange) {
     <line x1="18" y1="${goalY.toFixed(1)}" x2="${W - 18}" y2="${goalY.toFixed(1)}" stroke="#ff4d5a" stroke-width="1.5" stroke-dasharray="4,4" opacity="0.8"/>
     <text x="${W - 18}" y="${(goalY - 5).toFixed(1)}" text-anchor="end" fill="#ff4d5a" font-size="10" font-weight="700">Goal ${goalKmDaily.toFixed(1)}km</text>
     ${dayKms.map((v, i) => {
-      const h = Math.max(8, (v / maxKm) * (H - padT - padB));
+      const h = Math.max(4, (v / maxKm) * (H - padT - padB));
       const x = 18 + i * slotW + slotW * 0.25;
       const y = H - padB - h;
       const bw = slotW * 0.5;
-      const fill = v >= goalKmDaily ? '#22c55e' : '#3f3f46';
-      return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="10" fill="${i === 6 ? '#e11d2e' : fill}"/>
+      const fill = v >= goalKmDaily ? '#22c55e' : v > 0 ? '#52525b' : '#26262f';
+      return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="10" fill="${i === 6 && v > 0 ? '#e11d2e' : fill}"/>
         <text x="${(x + bw / 2).toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle" fill="#f4f4f5" font-size="9.5" font-weight="700">${v.toFixed(1)}</text>
-        <text x="${(x + bw / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#a1a1aa" font-size="11" font-weight="700">${dayNames[i]}</text>`;
+        <text x="${(x + bw / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#a1a1aa" font-size="11" font-weight="700">${dayLabelsReal[i]}</text>`;
     }).join('')}
   `;
 
@@ -2091,7 +2119,7 @@ const DEMO_5K_LOOP = [
   [0.49, 0.76], [0.35, 0.64], [0.23, 0.74], [0.14, 0.73]
 ];
 
-function renderRunRoute(coords, totalKm = 5.0, title = 'Sample 5K City Loop') {
+function renderRunRoute(coords, totalKm = 5.0, title = 'Sample 5K City Loop', actualPace = null) {
   const pathEl = el('runRoutePath');
   const glowEl = el('runRouteGlow');
   const startDot = el('runStartDot');
@@ -2148,14 +2176,18 @@ function renderRunRoute(coords, totalKm = 5.0, title = 'Sample 5K City Loop') {
   const splitsEl = el('runSplitChips');
   if (splitsEl) {
     splitsEl.textContent = '';
+    const isPreview = !Array.isArray(coords) || coords.length < 2;
     const count = Math.min(6, Math.max(1, Math.round(totalKm || 5)));
+    const basePace = Number(actualPace) > 0 ? Number(actualPace) : null;
     for (let k = 1; k <= count; k += 1) {
-      const dec = 5.4 + Math.sin(k * 1.4) * 0.4;
-      const mins = Math.floor(dec);
-      const secs = String(Math.min(59, Math.round((dec - mins) * 60))).padStart(2, '0');
       const chip = document.createElement('span');
       chip.className = 'split-chip';
-      chip.textContent = `K${k} · ${mins}:${secs}`;
+      if (basePace) {
+        chip.textContent = `K${k} · ${formatPaceMMSS(basePace)}`;
+      } else {
+        const dec = 5.4 + Math.sin(k * 1.4) * 0.35;
+        chip.textContent = `${isPreview ? 'Est. ' : ''}K${k} · ${formatPaceMMSS(dec)}`;
+      }
       splitsEl.appendChild(chip);
     }
   }
@@ -2322,17 +2354,6 @@ function computeMuscleStats(prs, logs, runs) {
   }
 
   const totalHits = Object.values(counts).reduce((a, b) => a + b, 0);
-  // Seed starter preview tiers when brand new so the anatomy looks vivid immediately
-  if (totalHits === 0) {
-    counts.biceps = 3;
-    counts.shoulders = 2;
-    counts.chest = 2;
-    counts.quads = 1;
-    counts.abs = 1;
-    counts.triceps = 3;
-  }
-  if (thisWeekSet.size === 0) ['chest', 'shoulders', 'biceps'].forEach((m) => thisWeekSet.add(m));
-  const hasRealLastWeek = lastWeekSet.size > 0;
 
   const tierColors = {};
   const tierCounts = { gold: 0, bronze: 0, wood: 0 };
@@ -2344,11 +2365,11 @@ function computeMuscleStats(prs, logs, runs) {
   });
 
   const score = totalHits;
-  let rank = { name: 'Bronze', cls: 'rank-bronze', tier: 'Tier 2' };
+  let rank = { name: 'Wood', cls: 'rank-wood', tier: 'Starter' };
   if (score >= 40) rank = { name: 'Crimson', cls: 'rank-crimson', tier: 'Tier 5' };
   else if (score >= 25) rank = { name: 'Gold', cls: 'rank-gold', tier: 'Tier 4' };
   else if (score >= 12) rank = { name: 'Silver', cls: 'rank-silver', tier: 'Tier 3' };
-  else if (score === 0) rank = { name: 'Bronze', cls: 'rank-bronze', tier: 'Starter' };
+  else if (score >= 1) rank = { name: 'Bronze', cls: 'rank-bronze', tier: 'Tier 2' };
 
   return {
     tierColors,
@@ -2493,14 +2514,14 @@ function renderProfileDashboard() {
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       const dayKm = runs.filter((r) => r.date === key).reduce((s, r) => s + Number(r.km || 0), 0);
       const label = d.toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 2);
-      days.push({ label, val: dayKm || (i === 0 ? 0 : Number((1.2 + ((i * 7) % 5) * 0.4).toFixed(1))) });
+      days.push({ label, val: Number(dayKm.toFixed(1)) });
     }
     const maxV = Math.max(3, ...days.map((d) => d.val));
     svg.innerHTML = days.map((d, i) => {
       const x = 22 + i * 56;
-      const h = Math.max(10, Math.round((d.val / maxV) * 118));
+      const h = Math.max(4, Math.round((d.val / maxV) * 118));
       const y = 138 - h;
-      const fill = i === 6 ? '#e11d2e' : '#3f3f46';
+      const fill = i === 6 && d.val > 0 ? '#e11d2e' : d.val > 0 ? '#52525b' : '#26262f';
       return `<rect x="${x}" y="${y}" width="32" height="${h}" rx="10" fill="${fill}" opacity="${i === 6 ? 1 : 0.88}" />
         <text x="${x + 16}" y="${y - 6}" text-anchor="middle" fill="#f4f4f5" font-size="10" font-weight="700" font-family="JetBrains Mono">${d.val.toFixed(1)}</text>
         <text x="${x + 16}" y="158" text-anchor="middle" fill="#a1a1aa" font-size="11" font-weight="600">${d.label}</text>`;
@@ -2715,8 +2736,13 @@ async function init() {
   updateProfileUI();
   updateHealthAndCardioUI();
   renderProfileDashboard();
-  const latestRun = readJSON(KEYS.runs, []).find((r) => Array.isArray(r.coords) && r.coords.length >= 2);
-  renderRunRoute(latestRun?.coords || DEMO_5K_LOOP, latestRun?.km || 5.0, latestRun ? `Latest Run · ${latestRun.km} km` : '5K City Park Loop (Preview)');
+  const latestRun = readJSON(KEYS.runs, []).find((r) => Number(r.km) > 0);
+  renderRunRoute(
+    latestRun?.coords || DEMO_5K_LOOP,
+    latestRun?.km || 5.0,
+    latestRun ? `Latest Run · ${latestRun.km} km` : '5K City Park Loop (Preview)',
+    latestRun?.pace || null
+  );
   renderExercises();
   setStageMode('model3d');
   renderMealPresets();
@@ -2752,3 +2778,14 @@ async function init() {
 }
 
 init();
+
+window.addEventListener('beforeunload', () => {
+  stopCameraOrSim(true);
+  if (runWatchId !== null && navigator.geolocation) {
+    navigator.geolocation.clearWatch(runWatchId);
+  }
+  clearInterval(runTimerId);
+  if (activeRecorder) {
+    try { activeRecorder.stop(); } catch {}
+  }
+});
