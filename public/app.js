@@ -51,6 +51,7 @@ const state = {
   stageMode: 'model3d',
   loadedModelUid: '',
   activeMealDay: 'today',
+  activeTrainedWeek: 'this',
   cameraSets: 0,
   // Pose tracking
   poseRunning: false,
@@ -2044,6 +2045,209 @@ el('previewRouteBtn')?.addEventListener('click', () => {
   renderRunRoute(DEMO_5K_LOOP, 5.0, '5K City Park Loop (Preview)');
 });
 
+const MUSCLE_LABELS = {
+  shoulders: 'Shoulders',
+  chest: 'Chest',
+  biceps: 'Biceps',
+  forearms: 'Forearms',
+  abs: 'Core',
+  quads: 'Quads',
+  calves: 'Calves',
+  upperBack: 'Upper Back',
+  lats: 'Lats',
+  triceps: 'Triceps',
+  glutes: 'Glutes',
+  hamstrings: 'Hamstrings'
+};
+
+const TIER_COLORS = {
+  gold: '#facc15',
+  bronze: '#e08b3e',
+  wood: '#7c4e28'
+};
+
+function buildAnatomySvg(muscleColors = {}) {
+  const c = (k) => muscleColors[k] || '#18181f';
+  const stroke = '#52525b';
+  const baseFill = '#121218';
+  return `<svg class="anatomy-svg" viewBox="0 0 320 230" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <!-- FRONT SILHOUETTE -->
+    <g transform="translate(82,8)" stroke="${stroke}" stroke-width="1.25" stroke-linejoin="round">
+      <!-- Head & Neck -->
+      <ellipse cx="0" cy="14" rx="10" ry="12" fill="${baseFill}"/>
+      <path d="M-5 25 L-6 33 L6 33 L5 25 Z" fill="${baseFill}"/>
+      <!-- Shoulders (Front Delts) -->
+      <path d="M-11 33 C-24 33 -30 42 -29 53 C-24 54 -19 49 -18 42 L-11 39 Z" fill="${c('shoulders')}"/>
+      <path d="M11 33 C24 33 30 42 29 53 C24 54 19 49 18 42 L11 39 Z" fill="${c('shoulders')}"/>
+      <!-- Chest (Pecs) -->
+      <path d="M-18 39 L-1 38 L-1 57 C-10 58 -17 55 -19 49 Z" fill="${c('chest')}"/>
+      <path d="M18 39 L1 38 L1 57 C10 58 17 55 19 49 Z" fill="${c('chest')}"/>
+      <!-- Biceps -->
+      <path d="M-29 53 L-34 77 L-25 79 L-21 55 Z" fill="${c('biceps')}"/>
+      <path d="M29 53 L34 77 L25 79 L21 55 Z" fill="${c('biceps')}"/>
+      <!-- Forearms & Hands -->
+      <path d="M-34 78 L-41 106 L-33 108 L-26 80 Z" fill="${c('forearms')}"/>
+      <path d="M34 78 L41 106 L33 108 L26 80 Z" fill="${c('forearms')}"/>
+      <ellipse cx="-38" cy="113" rx="4.5" ry="6" fill="${baseFill}"/>
+      <ellipse cx="38" cy="113" rx="4.5" ry="6" fill="${baseFill}"/>
+      <!-- Core / Abs -->
+      <path d="M-17 56 L17 56 L14 96 L0 104 L-14 96 Z" fill="${baseFill}"/>
+      <rect x="-8" y="59" width="7" height="10" rx="2" fill="${c('abs')}"/>
+      <rect x="1" y="59" width="7" height="10" rx="2" fill="${c('abs')}"/>
+      <rect x="-7.5" y="71" width="6.5" height="9.5" rx="2" fill="${c('abs')}"/>
+      <rect x="1" y="71" width="6.5" height="9.5" rx="2" fill="${c('abs')}"/>
+      <rect x="-7" y="82.5" width="6" height="9" rx="2" fill="${c('abs')}"/>
+      <rect x="1" y="82.5" width="6" height="9" rx="2" fill="${c('abs')}"/>
+      <!-- Quads -->
+      <path d="M-15 98 L-2 106 L-5 152 L-17 150 C-21 132 -20 112 -15 98 Z" fill="${c('quads')}"/>
+      <path d="M15 98 L2 106 L5 152 L17 150 C21 132 20 112 15 98 Z" fill="${c('quads')}"/>
+      <!-- Calves (Front) & Feet -->
+      <path d="M-17 153 L-6 154 L-9 194 L-15 194 C-19 178 -19 164 -17 153 Z" fill="${c('calves')}"/>
+      <path d="M17 153 L6 154 L9 194 L15 194 C19 178 19 164 17 153 Z" fill="${c('calves')}"/>
+      <path d="M-16 195 L-8 195 L-6 203 L-19 203 Z" fill="${baseFill}"/>
+      <path d="M16 195 L8 195 L6 203 L19 203 Z" fill="${baseFill}"/>
+      <text x="0" y="218" text-anchor="middle" fill="#a1a1aa" stroke="none" font-size="9" font-weight="700" letter-spacing="1.4">FRONT</text>
+    </g>
+
+    <!-- BACK SILHOUETTE -->
+    <g transform="translate(238,8)" stroke="${stroke}" stroke-width="1.25" stroke-linejoin="round">
+      <!-- Head & Neck -->
+      <ellipse cx="0" cy="14" rx="10" ry="12" fill="${baseFill}"/>
+      <path d="M-5 25 L-7 33 L7 33 L5 25 Z" fill="${baseFill}"/>
+      <!-- Rear Delts / Shoulders -->
+      <path d="M-11 33 C-24 33 -30 42 -29 53 C-24 54 -19 49 -18 42 L-11 39 Z" fill="${c('shoulders')}"/>
+      <path d="M11 33 C24 33 30 42 29 53 C24 54 19 49 18 42 L11 39 Z" fill="${c('shoulders')}"/>
+      <!-- Upper Back / Traps -->
+      <path d="M-12 33 L12 33 L17 48 L0 59 L-17 48 Z" fill="${c('upperBack')}"/>
+      <!-- Lats -->
+      <path d="M-19 49 L0 60 L-1 91 L-14 91 L-18 68 Z" fill="${c('lats')}"/>
+      <path d="M19 49 L0 60 L1 91 L14 91 L18 68 Z" fill="${c('lats')}"/>
+      <!-- Triceps -->
+      <path d="M-29 53 L-34 77 L-25 79 L-21 55 Z" fill="${c('triceps')}"/>
+      <path d="M29 53 L34 77 L25 79 L21 55 Z" fill="${c('triceps')}"/>
+      <!-- Forearms & Hands -->
+      <path d="M-34 78 L-41 106 L-33 108 L-26 80 Z" fill="${c('forearms')}"/>
+      <path d="M34 78 L41 106 L33 108 L26 80 Z" fill="${c('forearms')}"/>
+      <ellipse cx="-38" cy="113" rx="4.5" ry="6" fill="${baseFill}"/>
+      <ellipse cx="38" cy="113" rx="4.5" ry="6" fill="${baseFill}"/>
+      <!-- Glutes -->
+      <path d="M-15 92 L-1 92 L-1 114 C-11 116 -18 111 -18 102 Z" fill="${c('glutes')}"/>
+      <path d="M15 92 L1 92 L1 114 C11 116 18 111 18 102 Z" fill="${c('glutes')}"/>
+      <!-- Hamstrings -->
+      <path d="M-17 113 L-2 115 L-5 152 L-17 150 Z" fill="${c('hamstrings')}"/>
+      <path d="M17 113 L2 115 L5 152 L17 150 Z" fill="${c('hamstrings')}"/>
+      <!-- Calves (Back) & Feet -->
+      <path d="M-17 153 L-6 154 L-9 194 L-15 194 C-19 178 -19 164 -17 153 Z" fill="${c('calves')}"/>
+      <path d="M17 153 L6 154 L9 194 L15 194 C19 178 19 164 17 153 Z" fill="${c('calves')}"/>
+      <path d="M-16 195 L-8 195 L-6 203 L-19 203 Z" fill="${baseFill}"/>
+      <path d="M16 195 L8 195 L6 203 L19 203 Z" fill="${baseFill}"/>
+      <text x="0" y="218" text-anchor="middle" fill="#a1a1aa" stroke="none" font-size="9" font-weight="700" letter-spacing="1.4">BACK</text>
+    </g>
+  </svg>`;
+}
+
+function mapTextToMuscles(txt = '') {
+  const s = txt.toLowerCase();
+  const out = new Set();
+  if (/squat|lunge|leg press|jump squat/.test(s)) { out.add('quads'); out.add('glutes'); out.add('calves'); }
+  if (/deadlift|rdl|swing|hinge/.test(s)) { out.add('hamstrings'); out.add('glutes'); out.add('lats'); }
+  if (/push-?up|bench|chest|incline|burpee/.test(s)) { out.add('chest'); out.add('triceps'); out.add('shoulders'); }
+  if (/bicep|curl|hammer/.test(s)) { out.add('biceps'); out.add('forearms'); }
+  if (/shoulder|overhead|press|lateral raise|pike|bowler/.test(s)) { out.add('shoulders'); out.add('triceps'); }
+  if (/pulldown|lat|row|pull-?up|back/.test(s)) { out.add('lats'); out.add('upperBack'); out.add('biceps'); }
+  if (/plank|climber|core|abs|crunch/.test(s)) { out.add('abs'); out.add('shoulders'); }
+  if (/dip|pushdown|tricep/.test(s)) { out.add('triceps'); }
+  if (/bridge/.test(s)) { out.add('glutes'); out.add('hamstrings'); }
+  if (/jumping jack|star jump/.test(s)) { out.add('shoulders'); out.add('calves'); }
+  return Array.from(out);
+}
+
+function computeMuscleStats(prs, logs, runs) {
+  const counts = {};
+  Object.keys(MUSCLE_LABELS).forEach((k) => { counts[k] = 0; });
+
+  const nowMs = Date.now();
+  const dayMs = 86400000;
+  const thisWeekSet = new Set();
+  const lastWeekSet = new Set();
+
+  for (const [exName, info] of Object.entries(prs || {})) {
+    const ms = mapTextToMuscles(exName);
+    const setsN = Math.max(1, Number(info?.sets) || 1);
+    ms.forEach((m) => {
+      counts[m] += setsN;
+      thisWeekSet.add(m);
+    });
+  }
+
+  for (const l of logs || []) {
+    const ms = mapTextToMuscles(l.text || '');
+    const dTime = l.date ? new Date(l.date).getTime() : nowMs;
+    const diffDays = (nowMs - dTime) / dayMs;
+    ms.forEach((m) => {
+      counts[m] += 1;
+      if (diffDays <= 7) thisWeekSet.add(m);
+      else if (diffDays <= 14) lastWeekSet.add(m);
+    });
+  }
+
+  for (const r of runs || []) {
+    const dTime = r.date ? new Date(r.date).getTime() : nowMs;
+    const diffDays = (nowMs - dTime) / dayMs;
+    ['quads', 'hamstrings', 'calves'].forEach((m) => {
+      counts[m] += 1;
+      if (diffDays <= 7) thisWeekSet.add(m);
+      else if (diffDays <= 14) lastWeekSet.add(m);
+    });
+  }
+
+  const totalHits = Object.values(counts).reduce((a, b) => a + b, 0);
+  // Seed starter preview tiers when brand new so the anatomy looks vivid immediately
+  if (totalHits === 0) {
+    counts.biceps = 3;
+    counts.shoulders = 2;
+    counts.chest = 2;
+    counts.quads = 1;
+    counts.abs = 1;
+    counts.triceps = 3;
+  }
+  if (thisWeekSet.size === 0) ['chest', 'shoulders', 'biceps'].forEach((m) => thisWeekSet.add(m));
+  if (lastWeekSet.size === 0) ['quads', 'lats', 'abs'].forEach((m) => lastWeekSet.add(m));
+
+  const tierColors = {};
+  const tierCounts = { gold: 0, bronze: 0, wood: 0 };
+  Object.keys(MUSCLE_LABELS).forEach((m) => {
+    const n = counts[m];
+    if (n >= 3) { tierColors[m] = TIER_COLORS.gold; tierCounts.gold += 1; }
+    else if (n >= 1) { tierColors[m] = TIER_COLORS.bronze; tierCounts.bronze += 1; }
+    else { tierColors[m] = TIER_COLORS.wood; tierCounts.wood += 1; }
+  });
+
+  const score = totalHits;
+  let rank = { name: 'Bronze', cls: 'rank-bronze', tier: 'Tier 2' };
+  if (score >= 40) rank = { name: 'Crimson', cls: 'rank-crimson', tier: 'Tier 5' };
+  else if (score >= 25) rank = { name: 'Gold', cls: 'rank-gold', tier: 'Tier 4' };
+  else if (score >= 12) rank = { name: 'Silver', cls: 'rank-silver', tier: 'Tier 3' };
+  else if (score === 0) rank = { name: 'Bronze', cls: 'rank-bronze', tier: 'Starter' };
+
+  return {
+    tierColors,
+    tierCounts,
+    rank,
+    score,
+    thisWeekMuscles: Array.from(thisWeekSet),
+    lastWeekMuscles: Array.from(lastWeekSet)
+  };
+}
+
+document.querySelectorAll('[data-trained-week]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.activeTrainedWeek = btn.dataset.trainedWeek;
+    document.querySelectorAll('[data-trained-week]').forEach((b) => b.classList.toggle('active', b === btn));
+    renderProfileDashboard();
+  });
+});
+
 function renderProfileDashboard() {
   const p = state.profile;
   const runs = readJSON(KEYS.runs, []);
@@ -2079,6 +2283,83 @@ function renderProfileDashboard() {
     if (el('prTopExSub')) el('prTopExSub').textContent = `${bySets[1].sets} set${bySets[1].sets === 1 ? '' : 's'} tracked`;
   }
 
+  // Muscle Rank & Trained Areas Heatmaps
+  const mStats = computeMuscleStats(prs, logs, runs);
+  if (el('profRankName')) {
+    el('profRankName').textContent = mStats.rank.name;
+    el('profRankName').className = `rank-title ${mStats.rank.cls}`;
+  }
+  if (el('profRankTierPill')) el('profRankTierPill').textContent = `${mStats.rank.tier} · ${mStats.score * 10} pts`;
+  if (el('rankBodySvg')) el('rankBodySvg').innerHTML = buildAnatomySvg(mStats.tierColors);
+  if (el('rankLegendRow')) {
+    el('rankLegendRow').innerHTML = `
+      <span class="rank-pill"><i style="background:${TIER_COLORS.gold}"></i>Gold: ${mStats.tierCounts.gold}</span>
+      <span class="rank-pill"><i style="background:${TIER_COLORS.bronze}"></i>Bronze: ${mStats.tierCounts.bronze}</span>
+      <span class="rank-pill"><i style="background:${TIER_COLORS.wood}"></i>Wood: ${mStats.tierCounts.wood}</span>
+    `;
+  }
+
+  const isThisWeek = (state.activeTrainedWeek || 'this') === 'this';
+  if (el('trainedWeekSub')) el('trainedWeekSub').textContent = isThisWeek ? 'This week' : 'Last week';
+  const activeList = isThisWeek ? mStats.thisWeekMuscles : mStats.lastWeekMuscles;
+  const activeColor = isThisWeek ? '#e11d2e' : '#60a5fa';
+  const trainedColors = {};
+  activeList.forEach((m) => { trainedColors[m] = activeColor; });
+  if (el('trainedBodySvg')) el('trainedBodySvg').innerHTML = buildAnatomySvg(trainedColors);
+  if (el('trainedMuscleChips')) {
+    el('trainedMuscleChips').innerHTML = activeList
+      .slice(0, 5)
+      .map((m) => `<span class="rank-pill"><i style="background:${activeColor}"></i>${MUSCLE_LABELS[m] || m}</span>`)
+      .join('');
+  }
+
+  // Best Runs Ranked List
+  if (el('profRunsCountChip')) el('profRunsCountChip').textContent = `${runs.length} run${runs.length === 1 ? '' : 's'}`;
+  const runsListEl = el('profBestRunsList');
+  if (runsListEl) {
+    runsListEl.textContent = '';
+    if (!runs.length) {
+      const box = document.createElement('div');
+      box.className = 'pr-rank-row';
+      box.innerHTML = `<div class="pr-rank-left"><span class="pr-medal">—</span><div><strong>No runs recorded yet</strong><small>Track a GPS or manual run to rank your PRs.</small></div></div>`;
+      const go = document.createElement('button');
+      go.type = 'button';
+      go.className = 'quick-pill';
+      go.style.padding = '0.26rem 0.7rem';
+      go.style.fontSize = '0.72rem';
+      go.textContent = 'Run →';
+      go.addEventListener('click', () => switchView('cardio'));
+      box.appendChild(go);
+      runsListEl.appendChild(box);
+    } else {
+      const topRuns = [...runs]
+        .sort((a, b) => (Number(b.km) || 0) - (Number(a.km) || 0) || (Number(a.pace) || 99) - (Number(b.pace) || 99))
+        .slice(0, 4);
+      topRuns.forEach((r, idx) => {
+        const row = document.createElement('div');
+        row.className = 'pr-rank-row';
+        const left = document.createElement('div');
+        left.className = 'pr-rank-left';
+        const medal = document.createElement('span');
+        medal.className = `pr-medal${idx === 0 ? ' top1' : ''}`;
+        medal.textContent = `#${idx + 1}`;
+        const meta = document.createElement('div');
+        const t = document.createElement('strong');
+        t.textContent = `${Number(r.km || 0).toFixed(2)} km Run`;
+        const sub = document.createElement('small');
+        sub.textContent = `${r.mins || '—'} min · ${r.date || 'Recent'}`;
+        meta.append(t, sub);
+        left.append(medal, meta);
+
+        const val = document.createElement('span');
+        val.className = 'pr-rank-val';
+        val.textContent = r.pace ? `${Number(r.pace).toFixed(1)} /km` : '—';
+        row.append(left, val);
+        runsListEl.appendChild(row);
+      });
+    }
+  }
+
   const svg = el('profActivityChart');
   if (svg) {
     const days = [];
@@ -2103,17 +2384,65 @@ function renderProfileDashboard() {
     }).join('');
   }
 
+  // Best Sets Done Ranked List
+  const totalTrackedSets = prEntries.reduce((s, [, info]) => s + (Number(info?.sets) || 0), 0);
+  if (el('profSetsCountChip')) el('profSetsCountChip').textContent = `${totalTrackedSets} set${totalTrackedSets === 1 ? '' : 's'}`;
   const exWrap = el('profBestExChart');
-  if (exWrap && prEntries.length) {
+  if (exWrap) {
     exWrap.textContent = '';
-    const top5 = [...prEntries].sort((a, b) => b[1].bestReps - a[1].bestReps).slice(0, 5);
-    const maxR = Math.max(1, top5[0][1].bestReps);
-    for (const [name, info] of top5) {
-      const row = document.createElement('div');
-      row.className = 'ex-bar-row';
-      row.innerHTML = `<div class="ex-bar-meta"><span>${name}</span><span class="mono">${info.bestReps} reps (${info.sets} sets)</span></div>
-        <div class="prob-track"><div class="prob-fill fill-maintain" style="width:${Math.round((info.bestReps / maxR) * 100)}%"></div></div>`;
-      exWrap.appendChild(row);
+    if (!prEntries.length) {
+      const box = document.createElement('div');
+      box.className = 'pr-rank-row';
+      box.innerHTML = `<div class="pr-rank-left"><span class="pr-medal">—</span><div><strong>No camera sets yet</strong><small>Finish a Form Check set to rank your best reps.</small></div></div>`;
+      const go = document.createElement('button');
+      go.type = 'button';
+      go.className = 'quick-pill';
+      go.style.padding = '0.26rem 0.7rem';
+      go.style.fontSize = '0.72rem';
+      go.textContent = 'Form Cam →';
+      go.addEventListener('click', () => switchView('formcheck'));
+      box.appendChild(go);
+      exWrap.appendChild(box);
+    } else {
+      const top5 = [...prEntries].sort((a, b) => b[1].bestReps - a[1].bestReps).slice(0, 5);
+      const maxR = Math.max(1, top5[0][1].bestReps);
+      top5.forEach(([name, info], idx) => {
+        const row = document.createElement('div');
+        row.className = 'pr-rank-row';
+        row.style.flexDirection = 'column';
+        row.style.alignItems = 'stretch';
+        row.style.gap = '0.45rem';
+
+        const top = document.createElement('div');
+        top.style.display = 'flex';
+        top.style.alignItems = 'center';
+        top.style.justifyContent = 'space-between';
+        top.style.gap = '0.6rem';
+
+        const left = document.createElement('div');
+        left.className = 'pr-rank-left';
+        const medal = document.createElement('span');
+        medal.className = `pr-medal${idx === 0 ? ' top1' : ''}`;
+        medal.textContent = `#${idx + 1}`;
+        const meta = document.createElement('div');
+        const nm = document.createElement('strong');
+        nm.textContent = name;
+        const sub = document.createElement('small');
+        sub.textContent = `${info.sets} set${info.sets === 1 ? '' : 's'} completed`;
+        meta.append(nm, sub);
+        left.append(medal, meta);
+
+        const val = document.createElement('span');
+        val.className = 'pr-rank-val';
+        val.textContent = `${info.bestReps} reps`;
+        top.append(left, val);
+
+        const track = document.createElement('div');
+        track.className = 'prob-track';
+        track.innerHTML = `<div class="prob-fill fill-push" style="width:${Math.round((info.bestReps / maxR) * 100)}%"></div>`;
+        row.append(top, track);
+        exWrap.appendChild(row);
+      });
     }
   }
 }

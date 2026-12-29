@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=15" />
+  <link rel="stylesheet" href="/styles.css?v=16" />
 </head>
 <body>
   <!-- Sticky Top Navigation Bar -->
@@ -1093,18 +1093,50 @@
           <button type="button" class="panel-tab-btn" data-prof-tab="edit">Edit Body Stats</button>
         </div>
 
-        <div id="profPane-overview" class="tab-pane active grid-2">
-          <div class="chart-card">
-            <div class="card-head tight">
-              <h2>Weekly Activity &amp; Runs</h2>
-              <span class="chip mono">7 Days</span>
+        <div id="profPane-overview" class="tab-pane active prof-overview-grid">
+          <div class="rank-card-panel">
+            <div class="card-head tight" style="margin-bottom:0;">
+              <div>
+                <span class="mini-label">YOUR LEVEL</span>
+                <h2 id="profRankName" class="rank-title rank-bronze">Bronze</h2>
+              </div>
+              <span id="profRankTierPill" class="chip mono">Tier 2 · 0 pts</span>
             </div>
-            <svg id="profActivityChart" class="chart-svg" viewBox="0 0 420 170" aria-label="Weekly training activity chart"></svg>
+            <div id="rankBodySvg" class="anatomy-stage" role="img" aria-label="Front and back muscle rank heatmap"></div>
+            <div id="rankLegendRow" class="rank-legend-row"></div>
           </div>
-          <div class="chart-card">
-            <div class="card-head tight">
-              <h2>Best Exercises Breakdown</h2>
-              <span class="chip mono">Best Reps</span>
+
+          <div class="rank-card-panel">
+            <div class="card-head tight" style="margin-bottom:0;">
+              <div>
+                <h2>Trained areas</h2>
+                <p id="trainedWeekSub" class="muted" style="margin:0;font-size:0.78rem;">This week</p>
+              </div>
+              <div class="segmented" role="group" aria-label="Trained areas week">
+                <button type="button" class="seg-btn active" data-trained-week="this">This Week</button>
+                <button type="button" class="seg-btn" data-trained-week="last">Last Week</button>
+              </div>
+            </div>
+            <div id="trainedBodySvg" class="anatomy-stage" role="img" aria-label="Front and back trained muscle areas"></div>
+            <div id="trainedMuscleChips" class="rank-legend-row"></div>
+          </div>
+
+          <div class="rank-card-panel">
+            <div class="card-head tight" style="margin-bottom:0;">
+              <h2>Best Runs</h2>
+              <span id="profRunsCountChip" class="chip mono">0 runs</span>
+            </div>
+            <div id="profBestRunsList" class="pr-rank-list"></div>
+            <div style="margin-top:0.35rem;">
+              <span class="mini-label" style="margin-bottom:0.35rem;">7-DAY DISTANCE</span>
+              <svg id="profActivityChart" class="chart-svg compact-svg" viewBox="0 0 420 170" aria-label="Weekly training activity chart"></svg>
+            </div>
+          </div>
+
+          <div class="rank-card-panel">
+            <div class="card-head tight" style="margin-bottom:0;">
+              <h2>Best Sets Done</h2>
+              <span id="profSetsCountChip" class="chip mono">0 sets</span>
             </div>
             <div id="profBestExChart" class="best-ex-bars">
               <p class="muted">Complete a Form Check set to track your personal best reps per exercise!</p>
@@ -1227,6 +1259,6 @@
     <strong>AKHADA</strong> · Your Personal Gym &amp; Fitness Companion
   </footer>
 
-  <script type="module" src="/app.js?v=22"></script>
+  <script type="module" src="/app.js?v=23"></script>
 </body>
 </html>
