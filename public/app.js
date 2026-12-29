@@ -238,6 +238,7 @@ el('authForm').addEventListener('submit', (e) => {
   updateProfileUI();
   el('authDialog').close();
   switchView('profile');
+  activatePanelTab('data-prof-tab', 'profPane-', 'edit');
   el('profileStatus').textContent = 'Signed in! Confirm your DOB, weight & height below to build your custom plan.';
 });
 
@@ -1863,6 +1864,22 @@ document.querySelectorAll('[data-quick-mode]').forEach((btn) => {
     switchView('formcheck');
   });
 });
+
+function activatePanelTab(attrName, panePrefix, key) {
+  document.querySelectorAll(`[${attrName}]`).forEach((b) => b.classList.toggle('active', b.getAttribute(attrName) === key));
+  document.querySelectorAll(`[id^="${panePrefix}"]`).forEach((p) => p.classList.toggle('active', p.id === `${panePrefix}${key}`));
+}
+
+function wirePanelTabs(attrName, panePrefix) {
+  document.querySelectorAll(`[${attrName}]`).forEach((btn) => {
+    btn.addEventListener('click', () => activatePanelTab(attrName, panePrefix, btn.getAttribute(attrName)));
+  });
+}
+
+wirePanelTabs('data-hub-tab', 'hubPane-');
+wirePanelTabs('data-chart-tab', 'chartPane-');
+wirePanelTabs('data-cardio-tab', 'cardioPane-');
+wirePanelTabs('data-prof-tab', 'profPane-');
 
 // ========== INIT ==========
 async function init() {

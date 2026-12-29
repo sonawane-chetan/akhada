@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=10" />
+  <link rel="stylesheet" href="/styles.css?v=11" />
 </head>
 <body>
   <!-- Sticky Top Navigation Bar -->
@@ -117,79 +117,81 @@
         </div>
       </div>
 
-      <!-- KPI Strip -->
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <span class="mini-label">DAILY CALORIES</span>
-          <strong id="kpiCalories" class="kpi-val">—</strong>
-          <span class="kpi-sub">kcal target</span>
-        </div>
-        <div class="kpi-card">
-          <span class="mini-label">PROTEIN TARGET</span>
-          <strong id="kpiProtein" class="kpi-val accent-volt">—</strong>
-          <span class="kpi-sub">grams / day</span>
-        </div>
-        <div class="kpi-card">
-          <span class="mini-label">WORKOUT LOGS</span>
-          <strong id="kpiLogs" class="kpi-val">0</strong>
-          <span class="kpi-sub">saved locally</span>
-        </div>
-        <div class="kpi-card">
-          <span class="mini-label">CAMERA SETS</span>
-          <strong id="kpiSets" class="kpi-val accent-ember">0</strong>
-          <span class="kpi-sub">form analyzed</span>
-        </div>
-      </div>
-
-      <!-- Health Status Essentials (Visible on Dashboard for both PC & Mobile) -->
-      <div class="card health-card" style="margin-bottom:1.25rem;">
-        <div class="card-head tight">
-          <div>
-            <h2>Health Status Essentials</h2>
-            <p class="muted">Live metrics calculated from your Profile (DOB, weight, height &amp; goal)</p>
+      <!-- Unified Metrics & Health Essentials Panel (replaces 9 separate cards) -->
+      <section class="unified-panel" style="margin-bottom:1.35rem;" aria-label="Daily targets and health essentials">
+        <div class="strip-row strip-4">
+          <div class="strip-cell">
+            <span class="mini-label">DAILY CALORIES</span>
+            <strong id="kpiCalories" class="strip-val">—</strong>
+            <span class="kpi-sub">kcal target</span>
           </div>
+          <div class="strip-cell">
+            <span class="mini-label">PROTEIN TARGET</span>
+            <strong id="kpiProtein" class="strip-val accent-volt">—</strong>
+            <span class="kpi-sub">grams / day</span>
+          </div>
+          <div class="strip-cell">
+            <span class="mini-label">WORKOUT LOGS</span>
+            <strong id="kpiLogs" class="strip-val">0</strong>
+            <span class="kpi-sub">saved locally</span>
+          </div>
+          <div class="strip-cell">
+            <span class="mini-label">CAMERA SETS</span>
+            <strong id="kpiSets" class="strip-val accent-ember">0</strong>
+            <span class="kpi-sub">form analyzed</span>
+          </div>
+        </div>
+        <div class="strip-divider-h">
+          <span class="mini-label">HEALTH STATUS ESSENTIALS</span>
           <span id="healthStatusBadge" class="chip">Normal BMI</span>
         </div>
-        <div class="health-grid">
-          <div class="health-tile">
+        <div class="strip-row strip-4">
+          <div class="strip-cell">
             <span class="mini-label">BMI &amp; RANGE</span>
-            <strong id="hlBmi">—</strong>
-            <small id="hlWeightRange" class="muted">Healthy: — kg</small>
+            <strong id="hlBmi" class="strip-val-sm">—</strong>
+            <small id="hlWeightRange" class="kpi-sub">Healthy: — kg</small>
           </div>
-          <div class="health-tile">
-            <span class="mini-label">SAFE MAX HR / CARDIO ZONE</span>
-            <strong id="hlMaxHr">— bpm</strong>
-            <small id="hlHrZone" class="muted">Zone: — bpm</small>
+          <div class="strip-cell">
+            <span class="mini-label">MAX HR / ZONE</span>
+            <strong id="hlMaxHr" class="strip-val-sm">— bpm</strong>
+            <small id="hlHrZone" class="kpi-sub">Zone: — bpm</small>
           </div>
-          <div class="health-tile">
-            <span class="mini-label">BMR / DAILY BURN</span>
-            <strong id="hlBmr">— kcal</strong>
-            <small id="hlSteps" class="muted">Steps: 8,500+/day</small>
+          <div class="strip-cell">
+            <span class="mini-label">BMR / BURN</span>
+            <strong id="hlBmr" class="strip-val-sm">— kcal</strong>
+            <small id="hlSteps" class="kpi-sub">Steps: 8,500+/day</small>
           </div>
-          <div class="health-tile">
+          <div class="strip-cell">
             <span class="mini-label">HYDRATION TODAY</span>
-            <strong id="hlWater">0.0 / 3.0 L</strong>
-            <button type="button" id="addWaterBtn" class="quick-pill" style="margin-top:0.35rem;">+ 1 Glass (250ml)</button>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;flex-wrap:wrap;">
+              <strong id="hlWater" class="strip-val-sm">0.0 / 3.0 L</strong>
+              <button type="button" id="addWaterBtn" class="quick-pill" style="padding:0.24rem 0.62rem;font-size:0.72rem;">+250ml</button>
+            </div>
           </div>
         </div>
-      </div>
+      </section>
 
       <!-- ========== FITNESS ANALYTICS DASHBOARD ========== -->
-      <div class="card analytics-shell" style="margin-bottom:1.25rem;">
+      <div class="card analytics-shell" style="margin-bottom:1.35rem;">
         <div class="card-head tight">
           <div>
             <p class="eyebrow">PERSONAL FITNESS ANALYTICS</p>
             <h2>Your Progress &amp; Trends</h2>
-            <p class="muted">Live rings, activity curves, cardio bars, workout split &amp; weight tracking.</p>
           </div>
-          <div class="segmented range-tabs" role="group" aria-label="Analytics range">
-            <button type="button" class="seg-btn" data-range="day">D</button>
-            <button type="button" class="seg-btn active" data-range="week">W</button>
-            <button type="button" class="seg-btn" data-range="month">M</button>
+          <div class="btn-row">
+            <div class="segmented range-tabs" role="group" aria-label="Chart view">
+              <button type="button" class="seg-btn active" data-chart-tab="burn">Trends</button>
+              <button type="button" class="seg-btn" data-chart-tab="split">Split &amp; Weight</button>
+            </div>
+            <div class="segmented range-tabs" role="group" aria-label="Analytics range">
+              <button type="button" class="seg-btn" data-range="day">D</button>
+              <button type="button" class="seg-btn active" data-range="week">W</button>
+              <button type="button" class="seg-btn" data-range="month">M</button>
+            </div>
           </div>
         </div>
 
-        <!-- 3 Circular Progress Ring Cards -->
+        <!-- 3 Circular Progress Rings -->
         <div class="analytics-rings" id="analyticsRings">
           <div class="ring-card ring-ember">
             <div class="ring-info">
@@ -231,9 +233,8 @@
           </div>
         </div>
 
-        <!-- 2x2 Charts Grid -->
-        <div class="analytics-charts-grid">
-          <!-- Chart 1: Smooth Dual Area Chart -->
+        <!-- Tabbed 2-Chart Views (cuts visual clutter in half) -->
+        <div id="chartPane-burn" class="tab-pane active analytics-charts-grid">
           <div class="chart-card">
             <div class="chart-head">
               <div>
@@ -248,7 +249,6 @@
             <svg id="trendAreaSvg" class="chart-svg" viewBox="0 0 420 170" role="img" aria-label="Activity and cardio burn trend chart"></svg>
           </div>
 
-          <!-- Chart 2: Rounded Pill Bar Chart -->
           <div class="chart-card">
             <div class="chart-head">
               <div>
@@ -259,8 +259,9 @@
             </div>
             <svg id="distanceBarsSvg" class="chart-svg" viewBox="0 0 420 170" role="img" aria-label="Daily running distance bar chart"></svg>
           </div>
+        </div>
 
-          <!-- Chart 3: Activity Split Donut -->
+        <div id="chartPane-split" class="tab-pane analytics-charts-grid">
           <div class="chart-card">
             <div class="chart-head">
               <div>
@@ -275,7 +276,6 @@
             </div>
           </div>
 
-          <!-- Chart 4: Weight Trend Line + Quick Logger -->
           <div class="chart-card">
             <div class="chart-head">
               <div>
@@ -294,7 +294,7 @@
         </div>
       </div>
 
-      <!-- Main 2-Column Workspace -->
+      <!-- Main 2-Column Workspace (Logger + 1 Tabbed Side Panel) -->
       <div class="grid-2">
         <div class="card">
           <div class="card-head">
@@ -344,14 +344,14 @@
           </article>
         </div>
 
-        <div class="stack-lg">
-          <div class="card">
-            <div class="card-head">
-              <div>
-                <h2>Readiness Meter</h2>
-                <p class="muted">Calibrated decision probabilities</p>
-              </div>
-            </div>
+        <div class="card">
+          <div class="panel-tabs" role="tablist" aria-label="Training tools">
+            <button type="button" class="panel-tab-btn active" data-hub-tab="readiness">Readiness</button>
+            <button type="button" class="panel-tab-btn" data-hub-tab="timer">Rest Timer</button>
+            <button type="button" class="panel-tab-btn" data-hub-tab="logs">Habit Log <span id="streakCount" class="chip" style="margin-left:0.35rem;padding:0.1rem 0.5rem;">0</span></button>
+          </div>
+
+          <div id="hubPane-readiness" class="tab-pane active">
             <div id="readinessRecommendation" class="callout">Log a set or finish a camera rep check to score today's recovery.</div>
             <div id="probabilityBars" class="prob-list">
               <div class="prob-row" data-key="push_heavier">
@@ -374,14 +374,11 @@
             <div id="injuryAlert" class="alert hidden" role="alert"></div>
           </div>
 
-          <div class="card timer-card">
-            <div class="card-head tight">
-              <h2>Rest Timer</h2>
-              <div class="chip-row tight">
-                <button type="button" class="quick-pill timer-preset" data-seconds="60">60s</button>
-                <button type="button" class="quick-pill timer-preset active" data-seconds="90">90s</button>
-                <button type="button" class="quick-pill timer-preset" data-seconds="120">120s</button>
-              </div>
+          <div id="hubPane-timer" class="tab-pane">
+            <div class="chip-row center" style="justify-content:center;margin-bottom:0.6rem;">
+              <button type="button" class="quick-pill timer-preset" data-seconds="60">60s</button>
+              <button type="button" class="quick-pill timer-preset active" data-seconds="90">90s</button>
+              <button type="button" class="quick-pill timer-preset" data-seconds="120">120s</button>
             </div>
             <div class="timer-display mono" id="timerDisplay">01:30</div>
             <div class="btn-row center">
@@ -390,11 +387,7 @@
             </div>
           </div>
 
-          <div class="card">
-            <div class="card-head tight">
-              <h2>Recent Habit Log</h2>
-              <span id="streakCount" class="chip">0 logs</span>
-            </div>
+          <div id="hubPane-logs" class="tab-pane">
             <ul id="sessionLogList" class="session-list">
               <li class="muted empty">No logs yet today. Start your first set!</li>
             </ul>
@@ -505,90 +498,97 @@
         <span id="dailyRunBadge" class="status-pill status-live">Daily Goal: — km</span>
       </div>
 
-      <div class="plan-metrics">
-        <div class="kpi-card">
-          <span class="mini-label">RUN TODAY</span>
-          <strong id="cardioTodayKm" class="kpi-val accent-volt">0.00 km</strong>
-          <span id="cardioGoalSub" class="kpi-sub">of — km daily goal</span>
-        </div>
-        <div class="kpi-card">
-          <span class="mini-label">EST. CALORIES BURNED</span>
-          <strong id="cardioCalories" class="kpi-val accent-ember">0 kcal</strong>
-          <span class="kpi-sub">from today's runs</span>
-        </div>
-        <div class="kpi-card">
-          <span class="mini-label">TARGET HR ZONE</span>
-          <strong id="cardioHrTarget" class="kpi-val">— bpm</strong>
-          <span class="kpi-sub">Fat burn &amp; endurance (60–80%)</span>
-        </div>
-      </div>
-
-      <div class="card" style="margin-bottom:1.25rem;">
-        <div class="prob-meta">
-          <strong>Daily Running Progress</strong>
-          <span id="cardioPctLabel" class="mono">0%</span>
-        </div>
-        <div class="prob-track" style="height:12px;">
-          <div id="cardioProgressFill" class="prob-fill fill-push" style="width:0%"></div>
-        </div>
-        <p id="cardioPlanNote" class="muted" style="margin-top:0.6rem;">Complete your Profile to get a personalized daily km target.</p>
-      </div>
-
-      <!-- Strava-Inspired Route Map & Splits -->
-      <div class="card route-card" style="margin-bottom:1.25rem;">
-        <div class="card-head tight">
-          <div>
-            <p class="eyebrow">ROUTE MAP &amp; KM SPLITS</p>
-            <h2 id="routeTitle">Your Run Route Trace</h2>
+      <!-- Unified Cardio Summary & Strava-Style Route Panel -->
+      <section class="unified-panel route-card" style="margin-bottom:1.35rem;" aria-label="Cardio stats and route map">
+        <div class="strip-row strip-3">
+          <div class="strip-cell">
+            <span class="mini-label">RUN TODAY</span>
+            <strong id="cardioTodayKm" class="strip-val accent-volt">0.00 km</strong>
+            <span id="cardioGoalSub" class="kpi-sub">of — km daily goal</span>
           </div>
-          <div class="btn-row">
-            <span id="routeDistBadge" class="chip mono">5.00 km loop</span>
-            <button type="button" id="previewRouteBtn" class="btn btn-outline btn-sm">Preview 5K Route</button>
+          <div class="strip-cell">
+            <span class="mini-label">EST. CALORIES BURNED</span>
+            <strong id="cardioCalories" class="strip-val accent-ember">0 kcal</strong>
+            <span class="kpi-sub">from today's runs</span>
+          </div>
+          <div class="strip-cell">
+            <span class="mini-label">TARGET HR ZONE</span>
+            <strong id="cardioHrTarget" class="strip-val">— bpm</strong>
+            <span class="kpi-sub">60–80% endurance zone</span>
           </div>
         </div>
-        <div class="route-layout">
-          <div class="route-map-wrap">
-            <svg id="runRouteSvg" class="route-svg" viewBox="0 0 640 240" role="img" aria-label="Running route path map">
-              <defs>
-                <linearGradient id="routeStroke" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stop-color="#FF5C35" />
-                  <stop offset="55%" stop-color="#F59E0B" />
-                  <stop offset="100%" stop-color="#C8FF3E" />
-                </linearGradient>
-                <pattern id="topoGrid" width="32" height="32" patternUnits="userSpaceOnUse">
-                  <path d="M 32 0 L 0 0 0 32" fill="none" stroke="rgba(255,255,255,0.045)" stroke-width="1" />
-                </pattern>
-              </defs>
-              <rect width="640" height="240" fill="url(#topoGrid)" />
-              <path d="M-10 185 Q130 140 260 175 T520 130 T660 165" fill="none" stroke="rgba(56,189,248,0.08)" stroke-width="2" />
-              <path d="M-10 75 Q180 110 340 60 T660 95" fill="none" stroke="rgba(56,189,248,0.07)" stroke-width="1.5" />
-              <path id="runRouteGlow" d="" fill="none" stroke="#FF5C35" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity="0.2" />
-              <path id="runRoutePath" d="" fill="none" stroke="url(#routeStroke)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
-              <circle id="runStartDot" cx="0" cy="0" r="7" fill="#C8FF3E" stroke="#0A0C10" stroke-width="3" opacity="0" />
-              <circle id="runEndDot" cx="0" cy="0" r="8" fill="#FF5C35" stroke="#ffffff" stroke-width="2.5" opacity="0" />
-            </svg>
-            <div class="route-overlay-legend">
-              <span><i class="dot dot-volt"></i> Start</span>
-              <span><i class="dot dot-coral"></i> Finish / Live</span>
-            </div>
+        <div style="padding:0.9rem 1.35rem;border-top:1px solid var(--border);border-bottom:1px solid var(--border);">
+          <div class="prob-meta">
+            <strong>Daily Running Progress</strong>
+            <span id="cardioPctLabel" class="mono">0%</span>
           </div>
-          <div class="route-side">
-            <div>
-              <span class="mini-label">PACE / ELEVATION PROFILE</span>
-              <svg id="runElevSvg" class="elev-svg" viewBox="0 0 280 96" aria-hidden="true"></svg>
-            </div>
-            <div>
-              <span class="mini-label">KM SPLITS</span>
-              <div id="runSplitChips" class="split-chip-grid"></div>
-            </div>
+          <div class="prob-track" style="height:10px;">
+            <div id="cardioProgressFill" class="prob-fill fill-push" style="width:0%"></div>
           </div>
+          <p id="cardioPlanNote" class="muted" style="margin-top:0.45rem;font-size:0.8rem;">Complete your Profile to get a personalized daily km target.</p>
         </div>
-      </div>
-
-      <div class="grid-2">
-        <div class="card">
+        <div style="padding:1.25rem 1.35rem;">
           <div class="card-head tight">
-            <h2>Live Run Tracker (GPS)</h2>
+            <div>
+              <p class="eyebrow">ROUTE MAP &amp; KM SPLITS</p>
+              <h2 id="routeTitle">Your Run Route Trace</h2>
+            </div>
+            <div class="btn-row">
+              <span id="routeDistBadge" class="chip mono">5.00 km loop</span>
+              <button type="button" id="previewRouteBtn" class="btn btn-outline btn-sm">Preview 5K Route</button>
+            </div>
+          </div>
+          <div class="route-layout">
+            <div class="route-map-wrap">
+              <svg id="runRouteSvg" class="route-svg" viewBox="0 0 640 240" role="img" aria-label="Running route path map">
+                <defs>
+                  <linearGradient id="routeStroke" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#FF5C35" />
+                    <stop offset="55%" stop-color="#F59E0B" />
+                    <stop offset="100%" stop-color="#C8FF3E" />
+                  </linearGradient>
+                  <pattern id="topoGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+                    <path d="M 32 0 L 0 0 0 32" fill="none" stroke="rgba(255,255,255,0.045)" stroke-width="1" />
+                  </pattern>
+                </defs>
+                <rect width="640" height="240" fill="url(#topoGrid)" />
+                <path d="M-10 185 Q130 140 260 175 T520 130 T660 165" fill="none" stroke="rgba(56,189,248,0.08)" stroke-width="2" />
+                <path d="M-10 75 Q180 110 340 60 T660 95" fill="none" stroke="rgba(56,189,248,0.07)" stroke-width="1.5" />
+                <path id="runRouteGlow" d="" fill="none" stroke="#FF5C35" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity="0.2" />
+                <path id="runRoutePath" d="" fill="none" stroke="url(#routeStroke)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+                <circle id="runStartDot" cx="0" cy="0" r="7" fill="#C8FF3E" stroke="#0A0C10" stroke-width="3" opacity="0" />
+                <circle id="runEndDot" cx="0" cy="0" r="8" fill="#FF5C35" stroke="#ffffff" stroke-width="2.5" opacity="0" />
+              </svg>
+              <div class="route-overlay-legend">
+                <span><i class="dot dot-volt"></i> Start</span>
+                <span><i class="dot dot-coral"></i> Finish / Live</span>
+              </div>
+            </div>
+            <div class="route-side">
+              <div>
+                <span class="mini-label">PACE / ELEVATION PROFILE</span>
+                <svg id="runElevSvg" class="elev-svg" viewBox="0 0 280 96" aria-hidden="true"></svg>
+              </div>
+              <div>
+                <span class="mini-label">KM SPLITS</span>
+                <div id="runSplitChips" class="split-chip-grid"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Single Tabbed Run Controls Panel -->
+      <div class="card">
+        <div class="panel-tabs" role="tablist" aria-label="Run tracker tabs">
+          <button type="button" class="panel-tab-btn active" data-cardio-tab="live">Live GPS Run</button>
+          <button type="button" class="panel-tab-btn" data-cardio-tab="manual">Log Run</button>
+          <button type="button" class="panel-tab-btn" data-cardio-tab="history">History <span id="totalRunsChip" class="chip" style="margin-left:0.35rem;padding:0.1rem 0.5rem;">0</span></button>
+        </div>
+
+        <div id="cardioPane-live" class="tab-pane active">
+          <div class="card-head tight">
+            <span class="mini-label">REAL-TIME TRACKING</span>
             <span id="runGpsStatus" class="chip">Ready</span>
           </div>
           <div class="run-live-readout">
@@ -600,23 +600,20 @@
             <button type="button" id="startRunBtn" class="btn btn-primary">Start Run</button>
             <button type="button" id="stopRunBtn" class="btn btn-volt hidden">Finish &amp; Save Run</button>
           </div>
-          <p class="muted" style="text-align:center;font-size:0.78rem;margin-top:0.65rem;">Uses phone/browser GPS when available, with a smooth outdoor/treadmill fallback.</p>
         </div>
 
-        <div class="card">
-          <div class="card-head tight">
-            <h2>Log a Completed Run</h2>
-            <span class="chip">Treadmill / Outdoor</span>
-          </div>
-          <form id="manualRunForm" class="stack">
-            <label class="field">
-              <span>Distance Ran (km)</span>
-              <input id="manualKmInput" type="number" min="0.1" max="100" step="0.1" placeholder="e.g. 2.5" required />
-            </label>
-            <label class="field">
-              <span>Duration (minutes)</span>
-              <input id="manualMinInput" type="number" min="1" max="600" step="1" placeholder="e.g. 18" required />
-            </label>
+        <div id="cardioPane-manual" class="tab-pane">
+          <form id="manualRunForm" class="stack" style="max-width:520px;">
+            <div class="grid-2" style="gap:0.85rem;">
+              <label class="field">
+                <span>Distance Ran (km)</span>
+                <input id="manualKmInput" type="number" min="0.1" max="100" step="0.1" placeholder="e.g. 2.5" required />
+              </label>
+              <label class="field">
+                <span>Duration (minutes)</span>
+                <input id="manualMinInput" type="number" min="1" max="600" step="1" placeholder="e.g. 18" required />
+              </label>
+            </div>
             <label class="field">
               <span>How did you feel?</span>
               <select id="manualRunFeel">
@@ -629,16 +626,12 @@
             <button type="submit" class="btn btn-primary">Log Run &amp; Update Progress</button>
           </form>
         </div>
-      </div>
 
-      <div class="card" style="margin-top:1.25rem;">
-        <div class="card-head tight">
-          <h2>Recent Runs</h2>
-          <span id="totalRunsChip" class="chip">0 runs</span>
+        <div id="cardioPane-history" class="tab-pane">
+          <ul id="runHistoryList" class="session-list">
+            <li class="muted empty">No runs logged yet. Start your first km today!</li>
+          </ul>
         </div>
-        <ul id="runHistoryList" class="session-list">
-          <li class="muted empty">No runs logged yet. Start your first km today!</li>
-        </ul>
       </div>
     </section>
 
@@ -659,42 +652,39 @@
 
       <div id="planOverviewBanner" class="callout hidden"></div>
 
-      <div class="plan-metrics">
-        <div class="kpi-card">
-          <span class="mini-label">DAILY CALORIES</span>
-          <strong id="planCalories" class="kpi-val">—</strong>
-        </div>
-        <div class="kpi-card">
-          <span class="mini-label">DAILY PROTEIN</span>
-          <strong id="planProtein" class="kpi-val accent-volt">—</strong>
-        </div>
-        <div class="kpi-card">
-          <span class="mini-label">MODE</span>
-          <strong id="planMode" class="kpi-val accent-ember">Gym</strong>
-        </div>
-      </div>
-
-      <!-- Daily Macro Breakdown Bar -->
-      <div id="macroBarWrap" class="card macro-card hidden" style="margin-bottom:1.25rem;">
-        <div class="card-head tight">
-          <h2>Daily Macro Breakdown</h2>
-          <span class="chip">Desi Nutrition Target</span>
-        </div>
-        <div class="macro-bars">
-          <div class="macro-col">
-            <div class="prob-meta"><span>Protein</span><strong id="macroProtLabel" class="mono">—</strong></div>
-            <div class="prob-track"><div id="macroProtBar" class="prob-fill fill-push" style="width:0%"></div></div>
+      <!-- Unified Targets & Macro Strip -->
+      <section class="unified-panel" style="margin-bottom:1.35rem;" aria-label="Daily targets and macros">
+        <div class="strip-row strip-3">
+          <div class="strip-cell">
+            <span class="mini-label">DAILY CALORIES</span>
+            <strong id="planCalories" class="strip-val">—</strong>
           </div>
-          <div class="macro-col">
-            <div class="prob-meta"><span>Carbs</span><strong id="macroCarbLabel" class="mono">—</strong></div>
-            <div class="prob-track"><div id="macroCarbBar" class="prob-fill fill-teal" style="width:0%"></div></div>
+          <div class="strip-cell">
+            <span class="mini-label">DAILY PROTEIN</span>
+            <strong id="planProtein" class="strip-val accent-volt">—</strong>
           </div>
-          <div class="macro-col">
-            <div class="prob-meta"><span>Healthy Fats</span><strong id="macroFatLabel" class="mono">—</strong></div>
-            <div class="prob-track"><div id="macroFatBar" class="prob-fill fill-cyan" style="width:0%"></div></div>
+          <div class="strip-cell">
+            <span class="mini-label">MODE</span>
+            <strong id="planMode" class="strip-val accent-ember">Gym</strong>
           </div>
         </div>
-      </div>
+        <div id="macroBarWrap" class="hidden" style="padding:1rem 1.35rem;border-top:1px solid var(--border);">
+          <div class="macro-bars">
+            <div class="macro-col">
+              <div class="prob-meta"><span>Protein</span><strong id="macroProtLabel" class="mono">—</strong></div>
+              <div class="prob-track"><div id="macroProtBar" class="prob-fill fill-push" style="width:0%"></div></div>
+            </div>
+            <div class="macro-col">
+              <div class="prob-meta"><span>Carbs</span><strong id="macroCarbLabel" class="mono">—</strong></div>
+              <div class="prob-track"><div id="macroCarbBar" class="prob-fill fill-teal" style="width:0%"></div></div>
+            </div>
+            <div class="macro-col">
+              <div class="prob-meta"><span>Healthy Fats</span><strong id="macroFatLabel" class="mono">—</strong></div>
+              <div class="prob-track"><div id="macroFatBar" class="prob-fill fill-cyan" style="width:0%"></div></div>
+            </div>
+          </div>
+        </div>
+      </section>
 
       <div class="grid-2">
         <div class="card">
@@ -985,66 +975,75 @@
         </div>
       </div>
 
-      <!-- Athlete Hall of Fame: Banner + PRs + Graphs -->
-      <div class="athlete-banner" style="margin-bottom:1.25rem;">
-        <div class="athlete-id">
-          <div id="profBigAvatar" class="athlete-avatar">A</div>
-          <div>
-            <h2 id="profBannerName">Athlete Profile</h2>
-            <p id="profBannerMeta" class="muted">Save your body stats below to unlock personalized PRs &amp; targets.</p>
+      <!-- Unified Athlete Banner & Personal Bests Panel -->
+      <section class="unified-panel" style="margin-bottom:1.35rem;" aria-label="Athlete summary and personal bests">
+        <div class="athlete-banner-inner">
+          <div class="athlete-id">
+            <div id="profBigAvatar" class="athlete-avatar">A</div>
+            <div>
+              <h2 id="profBannerName">Athlete Profile</h2>
+              <p id="profBannerMeta" class="muted">Save your body stats below to unlock personalized PRs &amp; targets.</p>
+            </div>
+          </div>
+          <div class="athlete-totals">
+            <div><strong id="profTotalWorkouts" class="mono">0</strong><span>Workouts</span></div>
+            <div><strong id="profTotalKm" class="mono">0.0</strong><span>Total km</span></div>
+            <div><strong id="profTotalSets" class="mono">0</strong><span>Form Sets</span></div>
+            <div><strong id="profStreak" class="mono">1d</strong><span>Streak</span></div>
           </div>
         </div>
-        <div class="athlete-totals">
-          <div><strong id="profTotalWorkouts" class="mono">0</strong><span>Workouts</span></div>
-          <div><strong id="profTotalKm" class="mono">0.0</strong><span>Total km</span></div>
-          <div><strong id="profTotalSets" class="mono">0</strong><span>Form Sets</span></div>
-          <div><strong id="profStreak" class="mono">1d</strong><span>Streak</span></div>
+        <div class="strip-row strip-4" style="border-top:1px solid var(--border);">
+          <div class="strip-cell">
+            <span class="mini-label">LONGEST RUN PR</span>
+            <strong id="prLongestRun" class="strip-val-sm accent-ember">0.00 km</strong>
+            <span class="kpi-sub">personal best</span>
+          </div>
+          <div class="strip-cell">
+            <span class="mini-label">BEST PACE PR</span>
+            <strong id="prBestPace" class="strip-val-sm accent-volt">—</strong>
+            <span class="kpi-sub">min / km</span>
+          </div>
+          <div class="strip-cell">
+            <span class="mini-label">MOST REPS IN A SET</span>
+            <strong id="prBestReps" class="strip-val-sm accent-cyan">0</strong>
+            <span id="prBestRepsEx" class="kpi-sub">no sets yet</span>
+          </div>
+          <div class="strip-cell">
+            <span class="mini-label">TOP EXERCISE</span>
+            <strong id="prTopExercise" class="strip-val-sm">Squats</strong>
+            <span id="prTopExSub" class="kpi-sub">most practiced</span>
+          </div>
         </div>
-      </div>
+      </section>
 
-      <div class="kpi-grid" style="margin-bottom:1.25rem;">
-        <div class="kpi-card pr-card">
-          <span class="mini-label">LONGEST RUN PR</span>
-          <strong id="prLongestRun" class="kpi-val accent-ember">0.00 km</strong>
-          <span class="kpi-sub">personal best distance</span>
+      <!-- Single Tabbed Profile Panel (Stats & Graphs | Edit Body Stats) -->
+      <div class="card">
+        <div class="panel-tabs" role="tablist" aria-label="Profile sections">
+          <button type="button" class="panel-tab-btn active" data-prof-tab="overview">Stats &amp; Graphs</button>
+          <button type="button" class="panel-tab-btn" data-prof-tab="edit">Edit Body Stats</button>
         </div>
-        <div class="kpi-card pr-card">
-          <span class="mini-label">BEST PACE PR</span>
-          <strong id="prBestPace" class="kpi-val accent-volt">—</strong>
-          <span class="kpi-sub">fastest min / km</span>
-        </div>
-        <div class="kpi-card pr-card">
-          <span class="mini-label">MOST REPS IN A SET</span>
-          <strong id="prBestReps" class="kpi-val accent-cyan">0</strong>
-          <span id="prBestRepsEx" class="kpi-sub">no sets logged yet</span>
-        </div>
-        <div class="kpi-card pr-card">
-          <span class="mini-label">TOP EXERCISE</span>
-          <strong id="prTopExercise" class="kpi-val" style="font-size:1.35rem;">Squats</strong>
-          <span id="prTopExSub" class="kpi-sub">most practiced</span>
-        </div>
-      </div>
 
-      <div class="grid-2" style="margin-bottom:1.25rem;">
-        <div class="card">
-          <div class="card-head tight">
-            <h2>Weekly Activity &amp; Runs</h2>
-            <span class="chip mono">7 Days</span>
+        <div id="profPane-overview" class="tab-pane active grid-2">
+          <div class="chart-card">
+            <div class="card-head tight">
+              <h2>Weekly Activity &amp; Runs</h2>
+              <span class="chip mono">7 Days</span>
+            </div>
+            <svg id="profActivityChart" class="chart-svg" viewBox="0 0 420 170" aria-label="Weekly training activity chart"></svg>
           </div>
-          <svg id="profActivityChart" class="chart-svg" viewBox="0 0 420 170" aria-label="Weekly training activity chart"></svg>
+          <div class="chart-card">
+            <div class="card-head tight">
+              <h2>Best Exercises Breakdown</h2>
+              <span class="chip mono">Best Reps</span>
+            </div>
+            <div id="profBestExChart" class="best-ex-bars">
+              <p class="muted">Complete a Form Check set to track your personal best reps per exercise!</p>
+            </div>
+          </div>
         </div>
-        <div class="card">
-          <div class="card-head tight">
-            <h2>Best Exercises Breakdown</h2>
-            <span class="chip mono">Best Reps</span>
-          </div>
-          <div id="profBestExChart" class="best-ex-bars">
-            <p class="muted">Complete a Form Check set to track your personal best reps per exercise!</p>
-          </div>
-        </div>
-      </div>
 
-      <form id="profileForm" class="card profile-grid">
+        <div id="profPane-edit" class="tab-pane">
+          <form id="profileForm" class="profile-grid" style="max-width:none;">
         <label class="field">
           <span>Full Name</span>
           <input id="profName" type="text" placeholder="e.g. Chetan Sonawane" required />
@@ -1104,6 +1103,8 @@
         </div>
         <p id="profileStatus" class="status-line full-span" role="status"></p>
       </form>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -1156,6 +1157,6 @@
     <strong>AKHADA</strong> · Your Personal Gym &amp; Fitness Companion
   </footer>
 
-  <script type="module" src="/app.js?v=17"></script>
+  <script type="module" src="/app.js?v=18"></script>
 </body>
 </html>
