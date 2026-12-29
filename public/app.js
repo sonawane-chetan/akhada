@@ -1524,6 +1524,24 @@ el('stopRunBtn')?.addEventListener('click', () => {
   el('runGpsStatus').textContent = 'Saved!';
 });
 
+document.querySelectorAll('[data-quick-mode]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const mode = btn.dataset.quickMode;
+    const ex = btn.dataset.quickEx;
+    if (mode) {
+      state.formMode = mode;
+      if (state.profile) {
+        state.profile.workoutMode = mode;
+        writeJSON(KEYS.profile, state.profile);
+      }
+    }
+    if (ex) state.selectedExercise = ex;
+    updateProfileUI();
+    renderExercises();
+    switchView('formcheck');
+  });
+});
+
 // ========== INIT ==========
 async function init() {
   state.logs = readJSON(KEYS.logs, []);

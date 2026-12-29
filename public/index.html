@@ -3,22 +3,43 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Akhada — Indian Gym Spotter, Camera Form Check &amp; Desi Diet Coach</title>
-  <meta name="description" content="Personal gym & home workout companion with camera pose joint tracking, Hinglish buddy, personalized desi diet plans, Spotify playlists, and 10 Indian languages powered by Sarvam AI." />
+  <title>Akhada — Indian Gym, Sports &amp; Desi Diet Companion</title>
+  <meta name="description" content="Personal gym, home workout, and sports training studio with live camera pose tracking, Amit Bhai Hinglish coach, desi diet plans, GPS cardio, Spotify moods, and 10 Indian languages." />
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=8" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=9" />
 </head>
 <body>
   <!-- Sticky Top Navigation Bar -->
   <header class="navbar">
     <div class="nav-brand">
-      <div class="brand-mark" aria-hidden="true">अ</div>
-      <div>
-        <span class="brand-title">AKHADA</span>
-        <span class="brand-tag">HIT THE GYM</span>
-      </div>
+      <a href="#dashboard" class="brand-link" data-goto="dashboard" aria-label="Akhada Home">
+        <svg class="brand-logo" viewBox="0 0 64 64" width="42" height="42" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="navLogoBg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#1E2025" />
+              <stop offset="100%" stop-color="#0F1013" />
+            </linearGradient>
+            <linearGradient id="navLogoEmber" x1="12" y1="52" x2="52" y2="12" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#D84A24" />
+              <stop offset="55%" stop-color="#F06438" />
+              <stop offset="100%" stop-color="#FF9561" />
+            </linearGradient>
+          </defs>
+          <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#navLogoBg)" />
+          <rect x="3" y="3" width="58" height="58" rx="15" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="1.5" />
+          <path d="M16 49L29.1 14.2C29.7 12.6 31.1 11.5 32.8 11.5H33.2C34.9 11.5 36.3 12.6 36.9 14.2L50 49H40.8L33 26.8L25.2 49H16Z" fill="url(#navLogoEmber)" />
+          <path d="M22.5 38.5H43.5L41 44.5H25L22.5 38.5Z" fill="#0F1013" />
+          <rect x="25.5" y="39.5" width="15" height="4" rx="2" fill="#FFFFFF" />
+          <circle cx="33" cy="20.5" r="2.2" fill="#FFFFFF" fill-opacity="0.92" />
+        </svg>
+        <div>
+          <span class="brand-title">AKHADA</span>
+          <span class="brand-tag">TRAIN · TRACK · DOMINATE</span>
+        </div>
+      </a>
     </div>
 
     <nav class="nav-links" aria-label="Main navigation">
@@ -60,13 +81,25 @@
     <!-- ========== VIEW 1: DASHBOARD ========== -->
     <section id="view-dashboard" class="view active" aria-label="Dashboard">
       <div class="hero-card">
-        <div>
+        <svg class="hero-backdrop" viewBox="0 0 600 320" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <circle cx="510" cy="60" r="190" stroke="rgba(255,149,97,0.14)" stroke-width="1.5" />
+          <circle cx="510" cy="60" r="130" stroke="rgba(255,149,97,0.1)" stroke-width="1.5" stroke-dasharray="6 8" />
+          <path d="M0 280C120 220 210 310 340 230C440 168 510 190 600 120" stroke="rgba(255,255,255,0.06)" stroke-width="2" />
+        </svg>
+        <div class="hero-copy">
+          <span class="hero-badge"><span class="hero-dot" aria-hidden="true"></span> LIVE TRAINING STUDIO · GYM · HOME · SPORTS</span>
           <h1 id="heroGreeting">Ready to train, Champion?</h1>
           <p id="heroSub" class="hero-sub">Log sets in 10 Indian languages, check your form live with camera joint tracking, and stay disciplined with Amit Bhai.</p>
           <div class="hero-actions">
             <button type="button" class="btn btn-primary" data-goto="formcheck">Start Form Check Cam</button>
             <button type="button" class="btn btn-outline" data-goto="plan">Build My Fit &amp; Diet Plan</button>
             <button type="button" class="btn btn-ghost" data-goto="buddy">Talk to Amit Bhai</button>
+          </div>
+          <div class="hero-quick-strip" role="group" aria-label="Quick start workouts">
+            <button type="button" class="quick-start-pill" data-quick-mode="gym" data-quick-ex="Squats">Squats Cam →</button>
+            <button type="button" class="quick-start-pill" data-quick-mode="home" data-quick-ex="Push-ups">Push-ups Cam →</button>
+            <button type="button" class="quick-start-pill" data-quick-mode="sports" data-quick-ex="Jump Squats">Sports Drills →</button>
+            <button type="button" class="quick-start-pill" data-goto="plan">Desi Diet Plan →</button>
           </div>
         </div>
         <div class="hero-mode-card">
@@ -886,6 +919,6 @@
     <strong>AKHADA</strong> · Your Personal Gym &amp; Fitness Companion
   </footer>
 
-  <script type="module" src="/app.js?v=15"></script>
+  <script type="module" src="/app.js?v=16"></script>
 </body>
 </html>
