@@ -331,12 +331,30 @@ export function drawSkeleton(ctx, landmarks, width, height, color = '#c8ff3e', a
 
 export function evaluateLandmarks(landmarks, exerciseId) {
   const cfg = getExerciseConfig(exerciseId);
+  if (!Array.isArray(landmarks) || landmarks.length < 29) {
+    return {
+      repMetric: cfg.repMetric,
+      primaryAngle: 0,
+      angles: { shoulder: 0, elbow: 0, hip: 0, knee: 0, torsoTilt: 0 },
+      coords: { shoulder: '—', elbow: '—', hip: '—', knee: '—', ankle: '—' },
+      issues: []
+    };
+  }
   const ls = landmarks[11], rs = landmarks[12];
   const le = landmarks[13], re = landmarks[14];
   const lw = landmarks[15], rw = landmarks[16];
   const lh = landmarks[23], rh = landmarks[24];
   const lk = landmarks[25], rk = landmarks[26];
   const la = landmarks[27], ra = landmarks[28];
+  if (!ls || !rs || !le || !re || !lw || !rw || !lh || !rh || !lk || !rk || !la || !ra) {
+    return {
+      repMetric: cfg.repMetric,
+      primaryAngle: 0,
+      angles: { shoulder: 0, elbow: 0, hip: 0, knee: 0, torsoTilt: 0 },
+      coords: { shoulder: '—', elbow: '—', hip: '—', knee: '—', ankle: '—' },
+      issues: []
+    };
+  }
 
   const elbowAngle = Math.round((calcAngle(ls, le, lw) + calcAngle(rs, re, rw)) / 2);
   const hipAngle = Math.round((calcAngle(ls, lh, lk) + calcAngle(rs, rh, rk)) / 2);

@@ -252,6 +252,8 @@ describe('HTTP Server & API Smoke Tests', () => {
     assert.ok(!scriptDirective.includes("'unsafe-inline'"), `script-src must not allow unsafe-inline: ${scriptDirective}`);
     assert.ok(csp.includes("object-src 'none'"));
     assert.ok(csp.includes("frame-ancestors 'self'"));
+    assert.equal(health.headers.get('cross-origin-opener-policy'), 'same-origin');
+    assert.equal(health.headers.get('cross-origin-resource-policy'), 'same-origin');
     assert.equal(health.headers.get('access-control-allow-origin'), null);
 
     const notFound = await fetch(`${baseUrl}/api/nonexistent`);
@@ -300,6 +302,97 @@ describe('HTTP Server & API Smoke Tests', () => {
       body: JSON.stringify({ input: 'Hello', sourceLanguageCode: 'xx-XX', targetLanguageCode: 'hi-IN' })
     });
     assert.equal(badSrc.status, 400);
+
+    const spoofCt = await fetch(`${baseUrl}/api/readiness`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain; x=application/json' },
+      body: '{"state":"ok"}'
+    });
+    assert.equal(spoofCt.status, 415);
+
+    const tinyAudio = await fetch(`${baseUrl}/api/transcribe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ audioBase64: 'AAAA', mimeType: 'audio/webm' })
+    });
+    assert.equal(tinyAudio.status, 400);
+
+    const fakeWebm = Buffer.alloc(100, 0x42).toString('base64');
+    const badMagic = await fetch(`${baseUrl}/api/transcribe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ audioBase64: fakeWebm, mimeType: 'audio/webm' })
+    });
+    assert.equal(badMagic.status, 400);
+
+    const badCoachLang = await fetch(`${baseUrl}/api/coach`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: '3x10 squats', languageCode: 'xx-XX' })
+    });
+    assert.equal(badCoachLang.status, 400);
+
+    const badPace = await fetch(`${baseUrl}/api/speak`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Hello', pace: '' })
+    });
+    assert.equal(badPace.status, 400);
+
+    const badBuddyBounds = await fetch(`${baseUrl}/api/buddy`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'hi', profile: { weightKg: 999 } })
+    });
+    assert.equal(badBuddyBounds.status, 400);
+  });
+
+  it('picks compatible bulbul:v3 speaker when only model is specified', async () => {
+    const res = await fetch(`${baseUrl}/api/speak`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Stay disciplined', model: 'bulbul:v3', languageCode: 'hi-IN' })
+    });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.speech.model, 'bulbul:v3');
+    assert.equal(data.speech.speaker, 'priya');
+  });
+
+  it('handles partial/empty landmarks safely in evaluateLandmarks', () => {
+    const emptyEval = evaluateLandmarks([], 'Squats');
+    assert.equal(emptyEval.primaryAngle, 0);
+    assert.deepEqual(emptyEval.issues, []);
+    const partial = Array(29).fill(null);
+    partial[11] = { x: 0.5, y: 0.3 };
+    const partialEval = evaluateLandmarks(partial, 'Squats');
+    assert.equal(partialEval.primaryAngle, 0);
+  });
+
+  it('rate-limits heavy routes per proxied client IP and returns 429 with Retry-After', async () => {
+    const ipA = '203.0.113.10';
+    const ipB = '203.0.113.11';
+    let hit429 = null;
+    for (let i = 0; i < 21; i += 1) {
+      const r = await fetch(`${baseUrl}/api/plan`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ipA },
+        body: JSON.stringify({ profile: { weightKg: 70, heightCm: 174, age: 22 } })
+      });
+      if (r.status === 429) {
+        hit429 = r;
+        break;
+      }
+    }
+    assert.ok(hit429, 'Expected 429 after exceeding heavy limit for ipA');
+    assert.ok(Number(hit429.headers.get('retry-after')) >= 1);
+
+    const rB = await fetch(`${baseUrl}/api/plan`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ipB },
+      body: JSON.stringify({ profile: { weightKg: 70, heightCm: 174, age: 22 } })
+    });
+    assert.equal(rB.status, 200, 'Different proxied client IP should not be blocked by ipA');
   });
 });
 

@@ -127,6 +127,7 @@ function switchView(viewName) {
   if (viewName !== 'formcheck' && (state.poseRunning || state.simRunning)) {
     stopCameraOrSim(true);
   }
+  micStartToken += 1;
   if (activeRecorder) {
     micAborted = true;
     try { activeRecorder.stop(); } catch {}
@@ -316,6 +317,13 @@ function performLogout() {
   }
   clearInterval(runTimerId);
   runTimerId = null;
+  speakToken += 1;
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  for (const id of ['ttsAudio', 'formAudio', 'buddyAudio']) {
+    const a = el(id);
+    if (a) { try { a.pause(); a.src = ''; a.classList.add('hidden'); } catch {} }
+  }
+  micStartToken += 1;
   if (activeRecorder) {
     micAborted = true;
     try { activeRecorder.stop(); } catch {}
@@ -325,8 +333,13 @@ function performLogout() {
   state.logs = [];
   state.history = [];
   state.buddyHistory = [];
+  state.lastReply = '';
+  state.lastFormAnalysis = '';
   state.cameraSets = 0;
   el('kpiSets').textContent = '0';
+  el('coachCard')?.classList.add('hidden');
+  el('formAnalysisCard')?.classList.add('hidden');
+  if (el('buddyMessages')) el('buddyMessages').textContent = '';
   el('profileForm')?.reset();
   el('heroGreeting').textContent = 'Ready to train, Champion?';
   el('planOverviewBanner')?.classList.add('hidden');
@@ -1097,6 +1110,7 @@ el('translateBtn').addEventListener('click', async () => {
 let activeRecorder = null;
 let micAborted = false;
 let micUploading = false;
+let micStartToken = 0;
 function attachMic(btn, onTranscript, onStatus, endpoint = '/api/voice-log') {
   btn.addEventListener('click', async () => {
     if (micUploading) {
@@ -1111,9 +1125,15 @@ function attachMic(btn, onTranscript, onStatus, endpoint = '/api/voice-log') {
       onStatus?.('Mic unavailable in this browser.');
       return;
     }
+    const myStart = ++micStartToken;
+    let stream = null;
     try {
       micAborted = false;
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (myStart !== micStartToken) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
       const rec = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       const chunks = [];
@@ -1127,7 +1147,7 @@ function attachMic(btn, onTranscript, onStatus, endpoint = '/api/voice-log') {
         micAborted = false;
         btn.classList.remove('mic-recording');
         btn.setAttribute('aria-pressed', 'false');
-        stream.getTracks().forEach((t) => t.stop());
+        stream?.getTracks().forEach((t) => t.stop());
         onStatus?.('Microphone error — please try again.');
       };
       rec.onstop = async () => {
@@ -1136,7 +1156,7 @@ function attachMic(btn, onTranscript, onStatus, endpoint = '/api/voice-log') {
         activeRecorder = null;
         btn.classList.remove('mic-recording');
         btn.setAttribute('aria-pressed', 'false');
-        stream.getTracks().forEach((t) => t.stop());
+        stream?.getTracks().forEach((t) => t.stop());
         if (wasAborted) return;
         if (!chunks.length) {
           onStatus?.('No audio captured — hold or speak a bit longer.');
@@ -1166,6 +1186,7 @@ function attachMic(btn, onTranscript, onStatus, endpoint = '/api/voice-log') {
       };
       rec.start();
     } catch (err) {
+      stream?.getTracks().forEach((t) => t.stop());
       activeRecorder = null;
       btn.classList.remove('mic-recording');
       btn.setAttribute('aria-pressed', 'false');
@@ -1805,6 +1826,11 @@ el('spotifyForm').addEventListener('submit', (e) => {
 el('playlistFileInput').addEventListener('change', async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
+  if (file.size > 256 * 1024) {
+    el('nowPlayingTitle').textContent = 'Tracklist file too large (max 256 KB).';
+    e.target.value = '';
+    return;
+  }
   const text = await file.text();
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 25);
   const ul = el('uploadedTrackList');

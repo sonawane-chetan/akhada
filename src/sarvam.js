@@ -755,9 +755,11 @@ function evictTtsCacheIfNeeded(incomingBytes = 0) {
 export async function speakWithBulbul({ text, languageCode = 'hi-IN', speaker, pace, model, temperature } = {}) {
   const lang = getLanguageByCode(languageCode);
   const apiKey = getApiKey();
-  const defaultSpeaker = NON_HINDI_INDIC_CODES.has(lang.code) && lang.speaker
-    ? lang.speaker
-    : 'ashwin_en_sports_energetic';
+  const defaultSpeaker = model === 'bulbul:v3'
+    ? (lang.speaker || 'priya')
+    : model === 'bulbul:v4-flash'
+      ? 'ashwin_en_sports_energetic'
+      : (NON_HINDI_INDIC_CODES.has(lang.code) && lang.speaker ? lang.speaker : 'ashwin_en_sports_energetic');
   const selectedSpeaker = speaker || defaultSpeaker;
   const selectedModel = model || (selectedSpeaker.includes('_') ? 'bulbul:v4-flash' : 'bulbul:v3');
   const safePace = Math.min(1.4, Math.max(0.7, Number.isFinite(Number(pace)) ? Number(pace) : 0.98));

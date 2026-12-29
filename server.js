@@ -58,11 +58,16 @@ const MIME_TYPES = {
 
 const MAX_TEXT_BODY_BYTES = 128 * 1024; // 128 KB for JSON text routes
 const MAX_AUDIO_BODY_BYTES = 12 * 1024 * 1024; // 12 MB only for audio routes
+const MIN_AUDIO_BYTES = 64; // reject tiny junk clips before hitting paid STT
+const MAX_CONCURRENT_AUDIO = 4; // cap memory footprint of concurrent base64 decodes
 const RATE_LIMIT_MAX = 60; // requests per minute per IP on POST /api/*
 const HEAVY_RATE_LIMIT_MAX = 20; // stricter limit for expensive multi-API routes
 const GLOBAL_RATE_LIMIT_MAX = 300; // global safety cap per minute
+const DAILY_API_CAP = Number(process.env.DAILY_API_CAP) || 5000; // rolling 24h credit-drain guard
 const HEAVY_ROUTES = new Set(['/api/voice-log', '/api/plan', '/api/form-analyze']);
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const DAILY_WINDOW_MS = 24 * 60 * 60 * 1000;
+let inFlightAudioUploads = 0;
 const ALLOWED_SPEAKERS = new Set([
   ...BULBUL_V4_COACH_VOICES.map((v) => v.id),
   ...BULBUL_V3_SPEAKERS.map((v) => v.id)
@@ -103,6 +108,8 @@ const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'X-Frame-Options': 'SAMEORIGIN',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Resource-Policy': 'same-origin',
   'Content-Security-Policy': CSP_POLICY,
   'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(self), accelerometer=(), gyroscope=(), xr-spatial-tracking=()'
 };
@@ -133,16 +140,37 @@ function sanitizeProfile(raw = {}) {
   };
 }
 
+const BLOCKED_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 function sanitizeJointSnapshot(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-  const out = {};
+  const out = Object.create(null);
   for (const [k, v] of Object.entries(raw).slice(0, 8)) {
     const cleanKey = String(k).replace(/[^\w\-]/g, '').slice(0, 24);
-    if (!cleanKey) continue;
+    if (!cleanKey || BLOCKED_KEYS.has(cleanKey)) continue;
     if (typeof v === 'number' && Number.isFinite(v)) out[cleanKey] = v;
     else if (typeof v === 'string') out[cleanKey] = v.replace(/[\r\n]+/g, ' ').slice(0, 24);
   }
   return out;
+}
+
+function parseLanguageCode(raw) {
+  if (raw === undefined || raw === null || raw === '') return 'hi-IN';
+  const code = String(raw).trim();
+  return ALLOWED_LANGUAGE_CODES.has(code) ? code : null;
+}
+
+function validateProfileBounds(profile) {
+  if (profile.weightKg !== undefined && (profile.weightKg < 25 || profile.weightKg > 250)) {
+    return 'Weight must be between 25 and 250 kg.';
+  }
+  if (profile.heightCm !== undefined && (profile.heightCm < 100 || profile.heightCm > 240)) {
+    return 'Height must be between 100 and 240 cm.';
+  }
+  if (profile.age !== undefined && (profile.age < 10 || profile.age > 100)) {
+    return 'Age must be between 10 and 100.';
+  }
+  return null;
 }
 
 function audioExtForMime(mimeType) {
@@ -155,9 +183,18 @@ function audioExtForMime(mimeType) {
 
 const ipRateBuckets = new Map();
 let globalRateTimestamps = [];
+let dailyWindowStart = Date.now();
+let dailyApiCount = 0;
 
 function checkRateLimit(ip, pathname = '') {
   const now = Date.now();
+  if (now - dailyWindowStart >= DAILY_WINDOW_MS) {
+    dailyWindowStart = now;
+    dailyApiCount = 0;
+  }
+  if (dailyApiCount >= DAILY_API_CAP) {
+    return { allowed: false, retryAfterSec: Math.max(60, Math.ceil((DAILY_WINDOW_MS - (now - dailyWindowStart)) / 1000)), daily: true };
+  }
   globalRateTimestamps = globalRateTimestamps.filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
   if (globalRateTimestamps.length >= GLOBAL_RATE_LIMIT_MAX) {
     return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((RATE_LIMIT_WINDOW_MS - (now - globalRateTimestamps[0])) / 1000)) };
@@ -172,6 +209,7 @@ function checkRateLimit(ip, pathname = '') {
   }
   fresh.push(now);
   globalRateTimestamps.push(now);
+  dailyApiCount += 1;
   ipRateBuckets.set(bucketKey, fresh);
   if (ipRateBuckets.size > 500) {
     for (const [k, times] of ipRateBuckets.entries()) {
@@ -199,14 +237,39 @@ function getCorsHeaders(req) {
   return headers;
 }
 
+function hasValidAudioMagic(buf, mimeType) {
+  if (!buf || buf.length < 12) return false;
+  if (mimeType.includes('wav')) {
+    return buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WAVE';
+  }
+  if (mimeType.includes('ogg')) {
+    return buf.subarray(0, 4).toString('ascii') === 'OggS';
+  }
+  if (mimeType.includes('webm')) {
+    return buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3;
+  }
+  if (mimeType.includes('mpeg')) {
+    return buf.subarray(0, 3).toString('ascii') === 'ID3' || (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0);
+  }
+  if (mimeType.includes('mp4') || mimeType.includes('m4a')) {
+    return buf.subarray(4, 8).toString('ascii') === 'ftyp';
+  }
+  return false;
+}
+
 function validateAudioPayload(body) {
   const raw = String(body.audioBase64 || '').replace(/\s+/g, '');
   if (!raw) return { error: 'No audio data provided.' };
-  if (!/^[A-Za-z0-9+/=]+$/.test(raw)) return { error: 'Invalid base64 audio payload.' };
+  if (raw.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(raw)) {
+    return { error: 'Invalid base64 audio payload.' };
+  }
   const baseMime = String(body.mimeType || 'audio/webm').split(';')[0].trim().toLowerCase();
   if (!ALLOWED_AUDIO_MIMES.has(baseMime)) return { error: 'Unsupported audio MIME type.' };
   const audioBuffer = Buffer.from(raw, 'base64');
-  if (!audioBuffer.length) return { error: 'Empty audio buffer.' };
+  if (audioBuffer.length < MIN_AUDIO_BYTES) return { error: 'Audio clip is too short or empty.' };
+  if (!hasValidAudioMagic(audioBuffer, baseMime)) {
+    return { error: 'Audio payload does not match declared audio format.' };
+  }
   return { audioBuffer, mimeType: baseMime };
 }
 
@@ -237,7 +300,7 @@ function readJsonBody(req, maxBytes = MAX_TEXT_BODY_BYTES) {
         chunks.length = 0;
         const err = new Error('Request payload too large.');
         err.statusCode = 413;
-        req.resume(); // drain cleanly so HTTP 413 JSON response can be sent
+        err.closeConnection = true;
         reject(err);
         return;
       }
@@ -318,9 +381,38 @@ function serveStaticFile(req, reqPath, res) {
   });
 }
 
+function isPrivateOrLoopbackIp(ip) {
+  const clean = String(ip || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if (!clean) return false;
+  if (clean === '::1' || clean === 'localhost') return true;
+  const v4 = clean.startsWith('::ffff:') ? clean.slice(7) : clean;
+  if (v4.startsWith('127.') || v4.startsWith('10.') || v4.startsWith('192.168.')) return true;
+  const m172 = v4.match(/^172\.(\d+)\./);
+  if (m172 && Number(m172[1]) >= 16 && Number(m172[1]) <= 31) return true;
+  if (clean.startsWith('fc') || clean.startsWith('fd')) return true;
+  return false;
+}
+
+function sanitizeIp(raw) {
+  const clean = String(raw || '').trim().slice(0, 64);
+  return /^[0-9a-fA-F:.]+$/.test(clean) ? clean : '';
+}
+
 function getClientIp(req) {
-  // Rely on socket remoteAddress (avoid trusting client-spoofable leftmost X-Forwarded-For)
-  return req.socket?.remoteAddress || 'unknown';
+  const socketIp = sanitizeIp(req.socket?.remoteAddress) || 'unknown';
+  // Trust forwarding headers only when immediately behind a private/loopback reverse proxy (e.g. CodeHost/Nginx)
+  if (isPrivateOrLoopbackIp(socketIp)) {
+    const cfIp = sanitizeIp(req.headers['cf-connecting-ip']);
+    if (cfIp && !isPrivateOrLoopbackIp(cfIp)) return cfIp;
+    const realIp = sanitizeIp(req.headers['x-real-ip']);
+    if (realIp && !isPrivateOrLoopbackIp(realIp)) return realIp;
+    const xff = String(req.headers['x-forwarded-for'] || '').split(',').map((s) => sanitizeIp(s)).filter(Boolean);
+    for (let i = xff.length - 1; i >= 0; i -= 1) {
+      if (!isPrivateOrLoopbackIp(xff[i])) return xff[i];
+    }
+    if (xff.length) return xff[xff.length - 1];
+  }
+  return socketIp;
 }
 
 export function createAppServer() {
@@ -341,8 +433,8 @@ export function createAppServer() {
       }
 
       if (req.method === 'POST' && pathname.startsWith('/api/')) {
-        const ct = String(req.headers['content-type'] || '').toLowerCase();
-        if (!ct.includes('application/json')) {
+        const ct = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+        if (ct !== 'application/json') {
           return sendJson(req, res, 415, { ok: false, error: 'Content-Type must be application/json.' });
         }
         const limit = checkRateLimit(getClientIp(req), pathname);
@@ -351,7 +443,7 @@ export function createAppServer() {
             req,
             res,
             429,
-            { ok: false, error: 'Too many requests. Please slow down and try again shortly.' },
+            { ok: false, error: limit.daily ? 'Daily API safety quota reached. Please try again tomorrow.' : 'Too many requests. Please slow down and try again shortly.' },
             { 'Retry-After': String(limit.retryAfterSec) }
           );
         }
@@ -398,7 +490,10 @@ export function createAppServer() {
         if (!message) {
           return sendJson(req, res, 400, { ok: false, error: 'Please enter a workout or meal log.' });
         }
-        const languageCode = String(body.languageCode || 'hi-IN');
+        const languageCode = parseLanguageCode(body.languageCode);
+        if (!languageCode) {
+          return sendJson(req, res, 400, { ok: false, error: 'Unsupported languageCode.' });
+        }
         const [coachRes, readyRes] = await Promise.allSettled([
           coachWithSarvam105B({ message, languageCode, history: body.history }),
           evaluateReadinessWithPrism({ state: message })
@@ -424,51 +519,69 @@ export function createAppServer() {
       }
 
       if (req.method === 'POST' && pathname === '/api/transcribe') {
-        const body = await readJsonBody(req, MAX_AUDIO_BODY_BYTES);
-        const parsed = validateAudioPayload(body);
-        if (parsed.error) return sendJson(req, res, 400, { ok: false, error: parsed.error });
-        const languageCode = String(body.languageCode || 'hi-IN');
-        const ext = audioExtForMime(parsed.mimeType);
-        const stt = await transcribeWithSaaras({
-          audioBuffer: parsed.audioBuffer,
-          mimeType: parsed.mimeType,
-          filename: `akhada-msg.${ext}`,
-          languageCode
-        });
-        return sendJson(req, res, 200, { ok: true, stt });
+        if (inFlightAudioUploads >= MAX_CONCURRENT_AUDIO) {
+          return sendJson(req, res, 503, { ok: false, error: 'Audio queue busy — please retry in a few seconds.' }, { 'Retry-After': '5' });
+        }
+        inFlightAudioUploads += 1;
+        try {
+          const body = await readJsonBody(req, MAX_AUDIO_BODY_BYTES);
+          const parsed = validateAudioPayload(body);
+          if (parsed.error) return sendJson(req, res, 400, { ok: false, error: parsed.error });
+          const languageCode = parseLanguageCode(body.languageCode);
+          if (!languageCode) return sendJson(req, res, 400, { ok: false, error: 'Unsupported languageCode.' });
+          const ext = audioExtForMime(parsed.mimeType);
+          const stt = await transcribeWithSaaras({
+            audioBuffer: parsed.audioBuffer,
+            mimeType: parsed.mimeType,
+            filename: `akhada-msg.${ext}`,
+            languageCode
+          });
+          return sendJson(req, res, 200, { ok: true, stt });
+        } finally {
+          inFlightAudioUploads = Math.max(0, inFlightAudioUploads - 1);
+        }
       }
 
       if (req.method === 'POST' && pathname === '/api/voice-log') {
-        const body = await readJsonBody(req, MAX_AUDIO_BODY_BYTES);
-        const parsed = validateAudioPayload(body);
-        if (parsed.error) return sendJson(req, res, 400, { ok: false, error: parsed.error });
-        const languageCode = String(body.languageCode || 'hi-IN');
-        const ext = audioExtForMime(parsed.mimeType);
-        const stt = await transcribeWithSaaras({
-          audioBuffer: parsed.audioBuffer,
-          mimeType: parsed.mimeType,
-          filename: `akhada-log.${ext}`,
-          languageCode
-        });
-
-        const transcriptText = (stt.transcript || '').trim().slice(0, 1500);
-        if (!transcriptText) {
-          return sendJson(req, res, 200, { ok: true, stt, coach: null, readiness: null });
+        if (inFlightAudioUploads >= MAX_CONCURRENT_AUDIO) {
+          return sendJson(req, res, 503, { ok: false, error: 'Audio queue busy — please retry in a few seconds.' }, { 'Retry-After': '5' });
         }
+        inFlightAudioUploads += 1;
+        try {
+          const body = await readJsonBody(req, MAX_AUDIO_BODY_BYTES);
+          const parsed = validateAudioPayload(body);
+          if (parsed.error) return sendJson(req, res, 400, { ok: false, error: parsed.error });
+          const languageCode = parseLanguageCode(body.languageCode);
+          if (!languageCode) return sendJson(req, res, 400, { ok: false, error: 'Unsupported languageCode.' });
+          const ext = audioExtForMime(parsed.mimeType);
+          const stt = await transcribeWithSaaras({
+            audioBuffer: parsed.audioBuffer,
+            mimeType: parsed.mimeType,
+            filename: `akhada-log.${ext}`,
+            languageCode
+          });
 
-        const [coachRes, readyRes] = await Promise.allSettled([
-          coachWithSarvam105B({ message: transcriptText, languageCode }),
-          evaluateReadinessWithPrism({ state: transcriptText })
-        ]);
-        if (coachRes.status === 'rejected' && readyRes.status === 'rejected') {
-          throw coachRes.reason;
+          const transcriptText = (stt.transcript || '').trim().slice(0, 1500);
+          if (!transcriptText) {
+            return sendJson(req, res, 200, { ok: true, stt, coach: null, readiness: null });
+          }
+
+          const [coachRes, readyRes] = await Promise.allSettled([
+            coachWithSarvam105B({ message: transcriptText, languageCode }),
+            evaluateReadinessWithPrism({ state: transcriptText })
+          ]);
+          if (coachRes.status === 'rejected' && readyRes.status === 'rejected') {
+            throw coachRes.reason;
+          }
+          return sendJson(req, res, 200, {
+            ok: true,
+            stt,
+            coach: coachRes.status === 'fulfilled' ? coachRes.value : null,
+            readiness: readyRes.status === 'fulfilled' ? readyRes.value : null
+          });
+        } finally {
+          inFlightAudioUploads = Math.max(0, inFlightAudioUploads - 1);
         }
-        return sendJson(req, res, 200, {
-          ok: true,
-          stt,
-          coach: coachRes.status === 'fulfilled' ? coachRes.value : null,
-          readiness: readyRes.status === 'fulfilled' ? readyRes.value : null
-        });
       }
 
       if (req.method === 'POST' && pathname === '/api/speak') {
@@ -477,7 +590,11 @@ export function createAppServer() {
         if (!text) {
           return sendJson(req, res, 400, { ok: false, error: 'Text is required for speech synthesis.' });
         }
-        const rawSpeaker = body.speaker !== undefined && body.speaker !== null && body.speaker !== ''
+        const languageCode = parseLanguageCode(body.languageCode);
+        if (!languageCode) {
+          return sendJson(req, res, 400, { ok: false, error: 'Unsupported languageCode.' });
+        }
+        let rawSpeaker = body.speaker !== undefined && body.speaker !== null && body.speaker !== ''
           ? String(body.speaker)
           : undefined;
         if (rawSpeaker !== undefined && !ALLOWED_SPEAKERS.has(rawSpeaker)) {
@@ -489,6 +606,9 @@ export function createAppServer() {
         if (rawModel !== undefined && rawModel !== 'bulbul:v3' && rawModel !== 'bulbul:v4-flash') {
           return sendJson(req, res, 400, { ok: false, error: 'Unsupported Bulbul model.' });
         }
+        if (rawModel !== undefined && rawSpeaker === undefined) {
+          rawSpeaker = rawModel === 'bulbul:v3' ? 'priya' : 'ashwin_en_sports_energetic';
+        }
         if (rawSpeaker !== undefined && rawModel !== undefined) {
           if (rawModel === 'bulbul:v4-flash' && !V4_SPEAKER_IDS.has(rawSpeaker)) {
             return sendJson(req, res, 400, { ok: false, error: 'Speaker does not belong to bulbul:v4-flash.' });
@@ -497,14 +617,20 @@ export function createAppServer() {
             return sendJson(req, res, 400, { ok: false, error: 'Speaker does not belong to bulbul:v3.' });
           }
         }
-        const rawPace = body.pace !== undefined && body.pace !== null ? Number(body.pace) : 0.98;
+        let safePace = 0.98;
+        if (body.pace !== undefined && body.pace !== null) {
+          if (body.pace === '' || !Number.isFinite(Number(body.pace))) {
+            return sendJson(req, res, 400, { ok: false, error: 'Pace must be a valid number.' });
+          }
+          safePace = Number(body.pace);
+        }
         const speech = await speakWithBulbul({
           text,
-          languageCode: String(body.languageCode || 'hi-IN'),
+          languageCode,
           speaker: rawSpeaker,
           model: rawModel,
-          pace: Number.isFinite(rawPace) ? rawPace : 0.98,
-          temperature: body.temperature !== undefined && body.temperature !== null ? Number(body.temperature) : undefined
+          pace: safePace,
+          temperature: body.temperature !== undefined && body.temperature !== null && body.temperature !== '' ? Number(body.temperature) : undefined
         });
         return sendJson(req, res, 200, { ok: true, speech });
       }
@@ -512,33 +638,29 @@ export function createAppServer() {
       if (req.method === 'POST' && pathname === '/api/plan') {
         const body = await readJsonBody(req, MAX_TEXT_BODY_BYTES);
         const profile = sanitizeProfile(body.profile);
-        if (profile.weightKg !== undefined && (profile.weightKg < 25 || profile.weightKg > 250)) {
-          return sendJson(req, res, 400, { ok: false, error: 'Weight must be between 25 and 250 kg.' });
-        }
-        if (profile.heightCm !== undefined && (profile.heightCm < 100 || profile.heightCm > 240)) {
-          return sendJson(req, res, 400, { ok: false, error: 'Height must be between 100 and 240 cm.' });
-        }
-        if (profile.age !== undefined && (profile.age < 10 || profile.age > 100)) {
-          return sendJson(req, res, 400, { ok: false, error: 'Age must be between 10 and 100.' });
-        }
-        const languageCode = String(body.languageCode || 'hi-IN');
+        const boundsErr = validateProfileBounds(profile);
+        if (boundsErr) return sendJson(req, res, 400, { ok: false, error: boundsErr });
+        const languageCode = parseLanguageCode(body.languageCode);
+        if (!languageCode) return sendJson(req, res, 400, { ok: false, error: 'Unsupported languageCode.' });
         const plan = await generatePersonalizedPlan({ profile, languageCode });
         return sendJson(req, res, 200, { ok: true, plan });
       }
 
       if (req.method === 'POST' && pathname === '/api/form-analyze') {
         const body = await readJsonBody(req, MAX_TEXT_BODY_BYTES);
-        const exercise = String(body.exercise || 'Squats').trim().slice(0, 80);
+        const exercise = String(body.exercise || 'Squats').replace(/[\r\n]+/g, ' ').trim().slice(0, 80);
         const rawMode = String(body.workoutMode || 'gym').toLowerCase();
         const workoutMode = ALLOWED_MODES.has(rawMode) ? rawMode : 'gym';
+        const languageCode = parseLanguageCode(body.languageCode);
+        if (!languageCode) return sendJson(req, res, 400, { ok: false, error: 'Unsupported languageCode.' });
         const result = await analyzeFormSetWithSarvam({
           exercise,
           workoutMode,
-          reps: Math.min(500, Math.max(0, Number(body.reps) || 0)),
-          durationSec: Math.min(3600, Math.max(0, Number(body.durationSec) || 0)),
-          mistakes: Array.isArray(body.mistakes) ? body.mistakes.slice(0, 12).map((m) => String(m).slice(0, 160)) : [],
+          reps: Math.floor(Math.min(500, Math.max(0, Number(body.reps) || 0))),
+          durationSec: Math.floor(Math.min(3600, Math.max(0, Number(body.durationSec) || 0))),
+          mistakes: Array.isArray(body.mistakes) ? body.mistakes.slice(0, 12).map((m) => String(m).replace(/[\r\n]+/g, ' ').slice(0, 160)) : [],
           jointSnapshot: sanitizeJointSnapshot(body.jointSnapshot),
-          languageCode: String(body.languageCode || 'hi-IN')
+          languageCode
         });
         return sendJson(req, res, 200, { ok: true, result });
       }
@@ -549,14 +671,19 @@ export function createAppServer() {
         if (!message) {
           return sendJson(req, res, 400, { ok: false, error: 'Say something to your Akhada Buddy!' });
         }
+        const profile = sanitizeProfile(body.profile);
+        const boundsErr = validateProfileBounds(profile);
+        if (boundsErr) return sendJson(req, res, 400, { ok: false, error: boundsErr });
+        const languageCode = parseLanguageCode(body.languageCode);
+        if (!languageCode) return sendJson(req, res, 400, { ok: false, error: 'Unsupported languageCode.' });
         const rawMood = String(body.mood || 'strict').toLowerCase();
         const mood = ['strict', 'hype', 'calm'].includes(rawMood) ? rawMood : 'strict';
         const buddy = await buddyChatHinglish({
           message,
           mood,
-          languageCode: String(body.languageCode || 'hi-IN'),
-          profile: sanitizeProfile(body.profile),
-          exerciseContext: String(body.exerciseContext || '').slice(0, 80),
+          languageCode,
+          profile,
+          exerciseContext: String(body.exerciseContext || '').replace(/[\r\n]+/g, ' ').slice(0, 80),
           history: body.history
         });
         return sendJson(req, res, 200, { ok: true, buddy });
@@ -595,7 +722,11 @@ export function createAppServer() {
         console.error('[Akhada server error]', err);
       }
       const publicMsg = statusCode === 500 ? 'Internal server error. Please try again.' : (err.message || 'Bad request');
-      return sendJson(req, res, statusCode, { ok: false, error: publicMsg });
+      sendJson(req, res, statusCode, { ok: false, error: publicMsg }, err?.closeConnection ? { Connection: 'close' } : {});
+      if (err?.closeConnection) {
+        res.once('finish', () => req.destroy());
+      }
+      return;
     }
   });
 }
@@ -612,6 +743,7 @@ if (isDirectRun) {
   });
   const shutdown = () => {
     server.close(() => process.exit(0));
+    server.closeAllConnections?.();
     setTimeout(() => process.exit(0), 4000).unref();
   };
   process.on('SIGTERM', shutdown);
