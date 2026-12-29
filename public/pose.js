@@ -10,44 +10,48 @@ const CONNECTIONS = [
 
 export const EXERCISES = {
   gym: [
-    { id: 'Squats', label: 'Barbell Squats', repMetric: 'knee', downAngle: 108, upAngle: 155, invertRep: false, simType: 'squat', cue: 'Break parallel smoothly, knees out, chest tall.' },
-    { id: 'Goblet Squats', label: 'Goblet Squats', repMetric: 'knee', downAngle: 106, upAngle: 155, invertRep: false, simType: 'squat', cue: 'Keep elbows tucked and torso upright.' },
-    { id: 'Deadlift', label: 'Romanian Deadlift', repMetric: 'hip', downAngle: 120, upAngle: 158, invertRep: false, simType: 'deadlift', cue: 'Hinge hips back with a neutral spine.' },
-    { id: 'Bicep Curls', label: 'Dumbbell Bicep Curls', repMetric: 'elbow', downAngle: 82, upAngle: 148, invertRep: false, simType: 'curl', cue: 'Pin elbows to ribs — zero back swing.' },
-    { id: 'Hammer Curls', label: 'Hammer Curls', repMetric: 'elbow', downAngle: 82, upAngle: 148, invertRep: false, simType: 'curl', cue: 'Control the lowering phase (2s down).' },
-    { id: 'Shoulder Press', label: 'Overhead Press', repMetric: 'elbow', downAngle: 100, upAngle: 152, invertRep: true, simType: 'overhead_press', cue: 'Press straight up without overarching back.' },
-    { id: 'Lateral Raises', label: 'Lateral Raises', repMetric: 'shoulder', downAngle: 32, upAngle: 72, invertRep: true, simType: 'lateral_raise', cue: 'Lift to shoulder height with soft elbows.' },
-    { id: 'Bench Press', label: 'Bench Press', repMetric: 'elbow', downAngle: 95, upAngle: 150, invertRep: true, simType: 'bench_press', cue: 'Control bar to chest; avoid elbow flare.' },
-    { id: 'Lat Pulldown', label: 'Lat Pulldown', repMetric: 'elbow', downAngle: 98, upAngle: 148, invertRep: false, simType: 'pulldown', cue: 'Drive elbows down to ribs, squeeze lats.' },
-    { id: 'Cable Row', label: 'Seated Cable Row', repMetric: 'elbow', downAngle: 98, upAngle: 148, invertRep: false, simType: 'row', cue: 'Keep chest proud; pull handles to lower ribs.' },
-    { id: 'Tricep Pushdown', label: 'Tricep Pushdown', repMetric: 'elbow', downAngle: 95, upAngle: 152, invertRep: true, simType: 'tricep_pushdown', cue: 'Lock elbows at sides and extend fully.' },
-    { id: 'Walking Lunges', label: 'Walking Lunges', repMetric: 'knee', downAngle: 120, upAngle: 152, invertRep: false, simType: 'lunge', cue: 'Keep front shin steady and torso tall.' }
+    { id: 'Squats', label: 'Barbell Squats', repMetric: 'knee', downAngle: 108, upAngle: 155, invertRep: false, simType: 'squat', model3d: '11c53f93e3624519afb193ab34e35d01', cue: 'Break parallel smoothly, knees out, chest tall.' },
+    { id: 'Goblet Squats', label: 'Goblet Squats', repMetric: 'knee', downAngle: 106, upAngle: 155, invertRep: false, simType: 'squat', model3d: 'c476464294ed4a67bafb27ca7fc114a1', cue: 'Keep elbows tucked and torso upright.' },
+    { id: 'Deadlift', label: 'Romanian Deadlift', repMetric: 'hip', downAngle: 120, upAngle: 158, invertRep: false, simType: 'deadlift', model3d: '7e7b621f4d4b44cfb0c638c259cc9682', cue: 'Hinge hips back with a neutral spine.' },
+    { id: 'Bicep Curls', label: 'Dumbbell Bicep Curls', repMetric: 'elbow', downAngle: 82, upAngle: 148, invertRep: false, simType: 'curl', model3d: '560ecdb559a34107a554c6d9aff8d65a', cue: 'Pin elbows to ribs — zero back swing.' },
+    { id: 'Hammer Curls', label: 'Hammer Curls', repMetric: 'elbow', downAngle: 82, upAngle: 148, invertRep: false, simType: 'curl', model3d: '5cfadaec9d7a45e9abaa995c307f6f5e', cue: 'Control the lowering phase (2s down).' },
+    { id: 'Shoulder Press', label: 'Overhead Press', repMetric: 'elbow', downAngle: 100, upAngle: 152, invertRep: true, simType: 'overhead_press', model3d: 'a8f1b79b98304703bb9bf3d16d600b3e', cue: 'Press straight up without overarching back.' },
+    { id: 'Lateral Raises', label: 'Lateral Raises', repMetric: 'shoulder', downAngle: 32, upAngle: 72, invertRep: true, simType: 'lateral_raise', model3d: '5211a76ee22f46628175e6851ce0993e', cue: 'Lift to shoulder height with soft elbows.' },
+    { id: 'Bench Press', label: 'Bench Press', repMetric: 'elbow', downAngle: 95, upAngle: 150, invertRep: true, simType: 'bench_press', model3d: '4f340552dd9b4f428ef51a64888fd13e', cue: 'Control bar to chest; avoid elbow flare.' },
+    { id: 'Lat Pulldown', label: 'Lat Pulldown', repMetric: 'elbow', downAngle: 98, upAngle: 148, invertRep: false, simType: 'pulldown', model3d: '164f19da64494642be5b4a203c1b1468', cue: 'Drive elbows down to ribs, squeeze lats.' },
+    { id: 'Cable Row', label: 'Seated Cable Row', repMetric: 'elbow', downAngle: 98, upAngle: 148, invertRep: false, simType: 'row', model3d: '201736c5f3974529a1c4fdc5e6bb6074', cue: 'Keep chest proud; pull handles to lower ribs.' },
+    { id: 'Tricep Pushdown', label: 'Tricep Pushdown', repMetric: 'elbow', downAngle: 95, upAngle: 152, invertRep: true, simType: 'tricep_pushdown', model3d: '4ad529fe1de94359b3025b422333e7e5', cue: 'Lock elbows at sides and extend fully.' },
+    { id: 'Walking Lunges', label: 'Walking Lunges', repMetric: 'knee', downAngle: 120, upAngle: 152, invertRep: false, simType: 'lunge', model3d: '49ab42b9ee0c4e4fbd0407fb48b0a4d4', cue: 'Keep front shin steady and torso tall.' }
   ],
   home: [
-    { id: 'Bodyweight Squats', label: 'Bodyweight Squats', repMetric: 'knee', downAngle: 108, upAngle: 155, invertRep: false, simType: 'squat', cue: 'Weight in mid-foot, knees track over toes.' },
-    { id: 'Push-ups', label: 'Push-ups', repMetric: 'elbow', downAngle: 105, upAngle: 148, invertRep: false, simType: 'pushup', cue: 'Keep body in one straight line — no hip sag.' },
-    { id: 'Incline Push-ups', label: 'Incline Push-ups', repMetric: 'elbow', downAngle: 108, upAngle: 150, invertRep: false, simType: 'incline_pushup', cue: 'Brace core and lower chest steadily.' },
-    { id: 'Reverse Lunges', label: 'Reverse Lunges', repMetric: 'knee', downAngle: 120, upAngle: 152, invertRep: false, simType: 'lunge', cue: 'Step back gently and drop rear knee softly.' },
-    { id: 'Glute Bridges', label: 'Glute Bridges', repMetric: 'hip', downAngle: 142, upAngle: 162, invertRep: true, simType: 'glute_bridge', cue: 'Squeeze glutes at top without overarching.' },
-    { id: 'Pike Press', label: 'Pike Press', repMetric: 'elbow', downAngle: 102, upAngle: 150, invertRep: true, simType: 'pike_press', cue: 'Lower head gently in front of hands.' },
-    { id: 'Plank', label: 'Core Plank Hold', repMetric: 'hold', downAngle: 0, upAngle: 0, invertRep: false, simType: 'plank', cue: 'Squeeze glutes and core; hold hips straight.' },
-    { id: 'Jumping Jacks', label: 'Jumping Jacks', repMetric: 'shoulder', downAngle: 35, upAngle: 112, invertRep: true, simType: 'jumping_jack', cue: 'Land softly on balls of feet.' },
-    { id: 'Mountain Climbers', label: 'Mountain Climbers', repMetric: 'knee', downAngle: 108, upAngle: 145, invertRep: false, simType: 'mountain_climber', cue: 'Keep shoulders over wrists and hips steady.' },
-    { id: 'Chair Tricep Dips', label: 'Chair Tricep Dips', repMetric: 'elbow', downAngle: 108, upAngle: 145, invertRep: false, simType: 'dip', cue: 'Keep back close to edge; elbows point back.' }
+    { id: 'Bodyweight Squats', label: 'Bodyweight Squats', repMetric: 'knee', downAngle: 108, upAngle: 155, invertRep: false, simType: 'squat', model3d: '5c8ef4c9f6eb4a40a29ce20f05e9bb31', cue: 'Weight in mid-foot, knees track over toes.' },
+    { id: 'Push-ups', label: 'Push-ups', repMetric: 'elbow', downAngle: 105, upAngle: 148, invertRep: false, simType: 'pushup', model3d: 'dec9cdfb7daa4361bd58daf1627daa10', cue: 'Keep body in one straight line — no hip sag.' },
+    { id: 'Incline Push-ups', label: 'Incline Push-ups', repMetric: 'elbow', downAngle: 108, upAngle: 150, invertRep: false, simType: 'incline_pushup', model3d: 'cce214e53367448fa72dea2e562923de', cue: 'Brace core and lower chest steadily.' },
+    { id: 'Reverse Lunges', label: 'Reverse Lunges', repMetric: 'knee', downAngle: 120, upAngle: 152, invertRep: false, simType: 'lunge', model3d: '9f0d470bfc504948a46cbd18d430f3ce', cue: 'Step back gently and drop rear knee softly.' },
+    { id: 'Glute Bridges', label: 'Glute Bridges', repMetric: 'hip', downAngle: 142, upAngle: 162, invertRep: true, simType: 'glute_bridge', model3d: 'fd32904c975e423ba671fdbf58d99fe3', cue: 'Squeeze glutes at top without overarching.' },
+    { id: 'Pike Press', label: 'Pike Press', repMetric: 'elbow', downAngle: 102, upAngle: 150, invertRep: true, simType: 'pike_press', model3d: '40461cd5285c47f5b1441c8d6c17fc33', cue: 'Lower head gently in front of hands.' },
+    { id: 'Plank', label: 'Core Plank Hold', repMetric: 'hold', downAngle: 0, upAngle: 0, invertRep: false, simType: 'plank', model3d: '1643f24070c34e6ca82b59a5145b949a', cue: 'Squeeze glutes and core; hold hips straight.' },
+    { id: 'Jumping Jacks', label: 'Jumping Jacks', repMetric: 'shoulder', downAngle: 35, upAngle: 112, invertRep: true, simType: 'jumping_jack', model3d: '8207a425a0444935b6109ff38fa38d2b', cue: 'Land softly on balls of feet.' },
+    { id: 'Mountain Climbers', label: 'Mountain Climbers', repMetric: 'knee', downAngle: 108, upAngle: 145, invertRep: false, simType: 'mountain_climber', model3d: '08e043e724034a7db378abb7d0e0fc0d', cue: 'Keep shoulders over wrists and hips steady.' },
+    { id: 'Chair Tricep Dips', label: 'Chair Tricep Dips', repMetric: 'elbow', downAngle: 108, upAngle: 145, invertRep: false, simType: 'dip', model3d: '10bfcd1fdc7845a1b8e90d0ed6c23879', cue: 'Keep back close to edge; elbows point back.' }
   ],
   sports: [
-    { id: 'Jump Squats', label: 'Jump Squats', sport: 'Basketball · Volleyball', repMetric: 'knee', downAngle: 108, upAngle: 155, invertRep: false, simType: 'squat', cue: 'Explode up, land soft with knees tracking over toes.' },
-    { id: 'Lateral Lunges', label: 'Lateral Lunges', sport: 'Kabaddi · Football', repMetric: 'knee', downAngle: 120, upAngle: 152, invertRep: false, simType: 'lunge', cue: 'Sit back into the hip; keep the trailing leg straight.' },
-    { id: 'Kettlebell Swings', label: 'Kettlebell Swings', sport: 'Cricket · Wrestling', repMetric: 'hip', downAngle: 120, upAngle: 158, invertRep: false, simType: 'deadlift', cue: 'Snap the hips — arms just guide the bell.' },
-    { id: 'Single-Leg RDL', label: 'Single-Leg RDL', sport: 'Football · Athletics', repMetric: 'hip', downAngle: 120, upAngle: 158, invertRep: false, simType: 'deadlift', cue: 'Hips square, slow hinge, balance through mid-foot.' },
-    { id: 'Med Ball Slams', label: 'Medicine Ball Slams', sport: 'Boxing · Kabaddi', repMetric: 'elbow', downAngle: 100, upAngle: 152, invertRep: true, simType: 'overhead_press', cue: 'Reach tall, brace core, slam through the hips.' },
-    { id: 'Cricket Shoulder Raises', label: 'Bowler Shoulder Raises', sport: 'Cricket · Badminton', repMetric: 'shoulder', downAngle: 32, upAngle: 72, invertRep: true, simType: 'lateral_raise', cue: 'Controlled raise to shoulder height — protect the rotator cuff.' },
-    { id: 'Burpee Push-ups', label: 'Burpee Push-ups', sport: 'Football · Hockey', repMetric: 'elbow', downAngle: 105, upAngle: 148, invertRep: false, simType: 'pushup', cue: 'Chest to floor in one rigid line, then drive up fast.' },
-    { id: 'Plank Shoulder Taps', label: 'Plank Shoulder Taps', sport: 'Wrestling · Tennis', repMetric: 'hold', downAngle: 0, upAngle: 0, invertRep: false, simType: 'plank', cue: 'Feet wide, hips still — no rocking side to side.' },
-    { id: 'Star Jumps', label: 'Star Jumps', sport: 'Badminton · Athletics', repMetric: 'shoulder', downAngle: 35, upAngle: 112, invertRep: true, simType: 'jumping_jack', cue: 'Fully extend arms and legs, land quietly.' },
-    { id: 'Sprint Climbers', label: 'Sprint Mountain Climbers', sport: 'Football · Kabaddi', repMetric: 'knee', downAngle: 108, upAngle: 145, invertRep: false, simType: 'mountain_climber', cue: 'Drive knees fast, shoulders stacked over wrists.' }
+    { id: 'Jump Squats', label: 'Jump Squats', sport: 'Basketball · Volleyball', repMetric: 'knee', downAngle: 108, upAngle: 155, invertRep: false, simType: 'squat', model3d: '5c8ef4c9f6eb4a40a29ce20f05e9bb31', cue: 'Explode up, land soft with knees tracking over toes.' },
+    { id: 'Lateral Lunges', label: 'Lateral Lunges', sport: 'Kabaddi · Football', repMetric: 'knee', downAngle: 120, upAngle: 152, invertRep: false, simType: 'lunge', model3d: '9f0d470bfc504948a46cbd18d430f3ce', cue: 'Sit back into the hip; keep the trailing leg straight.' },
+    { id: 'Kettlebell Swings', label: 'Kettlebell Swings', sport: 'Cricket · Wrestling', repMetric: 'hip', downAngle: 120, upAngle: 158, invertRep: false, simType: 'deadlift', model3d: '0d7a2e80f72b47658f0594af21d1c4ca', cue: 'Snap the hips — arms just guide the bell.' },
+    { id: 'Single-Leg RDL', label: 'Single-Leg RDL', sport: 'Football · Athletics', repMetric: 'hip', downAngle: 120, upAngle: 158, invertRep: false, simType: 'deadlift', model3d: '7e7b621f4d4b44cfb0c638c259cc9682', cue: 'Hips square, slow hinge, balance through mid-foot.' },
+    { id: 'Med Ball Slams', label: 'Medicine Ball Slams', sport: 'Boxing · Kabaddi', repMetric: 'elbow', downAngle: 100, upAngle: 152, invertRep: true, simType: 'overhead_press', model3d: '0d4e687bdbb24b5888ccfb72d296fa76', cue: 'Reach tall, brace core, slam through the hips.' },
+    { id: 'Cricket Shoulder Raises', label: 'Bowler Shoulder Raises', sport: 'Cricket · Badminton', repMetric: 'shoulder', downAngle: 32, upAngle: 72, invertRep: true, simType: 'lateral_raise', model3d: '5211a76ee22f46628175e6851ce0993e', cue: 'Controlled raise to shoulder height — protect the rotator cuff.' },
+    { id: 'Burpee Push-ups', label: 'Burpee Push-ups', sport: 'Football · Hockey', repMetric: 'elbow', downAngle: 105, upAngle: 148, invertRep: false, simType: 'pushup', model3d: '7b5abc01fd804bc7b53da6259234eaf6', cue: 'Chest to floor in one rigid line, then drive up fast.' },
+    { id: 'Plank Shoulder Taps', label: 'Plank Shoulder Taps', sport: 'Wrestling · Tennis', repMetric: 'hold', downAngle: 0, upAngle: 0, invertRep: false, simType: 'plank', model3d: '1076a704673b4386966215962132cc51', cue: 'Feet wide, hips still — no rocking side to side.' },
+    { id: 'Star Jumps', label: 'Star Jumps', sport: 'Badminton · Athletics', repMetric: 'shoulder', downAngle: 35, upAngle: 112, invertRep: true, simType: 'jumping_jack', model3d: '8207a425a0444935b6109ff38fa38d2b', cue: 'Fully extend arms and legs, land quietly.' },
+    { id: 'Sprint Climbers', label: 'Sprint Mountain Climbers', sport: 'Football · Kabaddi', repMetric: 'knee', downAngle: 108, upAngle: 145, invertRep: false, simType: 'mountain_climber', model3d: '08e043e724034a7db378abb7d0e0fc0d', cue: 'Drive knees fast, shoulders stacked over wrists.' }
   ]
 };
+
+export function getSketchfabEmbedUrl(uid) {
+  return `https://sketchfab.com/models/${uid}/embed?autostart=1&ui_theme=dark&ui_infos=0&ui_watermark_link=0&ui_watermark=0&ui_hint=0&ui_stop=0`;
+}
 
 const ALL_EXERCISES = [...EXERCISES.gym, ...EXERCISES.home, ...EXERCISES.sports];
 

@@ -1,11 +1,12 @@
 import {
   EXERCISES,
   getExerciseConfig,
+  getSketchfabEmbedUrl,
   drawSkeleton,
   evaluateLandmarks,
   buildSimulatedFrame,
   loadMediaPipePose
-} from './pose.js?v=8';
+} from './pose.js?v=9';
 
 const KEYS = {
   logs: 'akhada_logs_v2',
@@ -46,6 +47,8 @@ const state = {
   authTab: 'signin',
   formMode: 'gym',
   selectedExercise: 'Squats',
+  stageMode: 'model3d',
+  loadedModelUid: '',
   cameraSets: 0,
   // Pose tracking
   poseRunning: false,
@@ -739,6 +742,46 @@ el('timerResetBtn').addEventListener('click', () => {
 });
 
 // ========== LIVE CAMERA FORM CHECK ==========
+function updateModel3D() {
+  const cfg = getExerciseConfig(state.selectedExercise);
+  const titleEl = el('model3dTitle');
+  const cueEl = el('model3dCue');
+  const frameEl = el('model3dFrame');
+  if (titleEl) titleEl.textContent = cfg.label;
+  if (cueEl) cueEl.textContent = cfg.cue;
+  if (frameEl && state.stageMode === 'model3d' && cfg.model3d && cfg.model3d !== state.loadedModelUid) {
+    state.loadedModelUid = cfg.model3d;
+    frameEl.src = getSketchfabEmbedUrl(cfg.model3d);
+  }
+}
+
+function setStageMode(mode) {
+  state.stageMode = mode;
+  document.querySelectorAll('[data-stage-mode]').forEach((b) => b.classList.toggle('active', b.dataset.stageMode === mode));
+  const frame = el('model3dFrame');
+  const cueBar = el('model3dCueBar');
+  const hint = el('poseOverlayHint');
+  const hudTop = el('hudTop');
+
+  if (mode === 'model3d') {
+    stopCameraOrSim(true);
+    if (frame) frame.classList.remove('hidden');
+    if (cueBar) cueBar.classList.remove('hidden');
+    if (hint) hint.classList.add('hidden');
+    if (hudTop) hudTop.classList.add('hidden');
+    updateModel3D();
+  } else {
+    if (frame) frame.classList.add('hidden');
+    if (cueBar) cueBar.classList.add('hidden');
+    if (hudTop) hudTop.classList.remove('hidden');
+    if (hint && !state.poseRunning && !state.simRunning) hint.classList.remove('hidden');
+  }
+}
+
+document.querySelectorAll('[data-stage-mode]').forEach((btn) => {
+  btn.addEventListener('click', () => setStageMode(btn.dataset.stageMode));
+});
+
 function renderExercises() {
   const strip = el('exerciseStrip');
   strip.textContent = '';
@@ -762,6 +805,7 @@ function renderExercises() {
   }
   el('activeExerciseTitle').textContent = state.selectedExercise;
   document.querySelectorAll('[data-form-mode]').forEach((b) => b.classList.toggle('active', b.dataset.formMode === state.formMode));
+  updateModel3D();
 }
 
 document.querySelectorAll('[data-form-mode]').forEach((btn) => {
@@ -880,7 +924,7 @@ function resetSetCounters() {
   }, 500);
 }
 
-function stopCameraOrSim() {
+function stopCameraOrSim(keepOverlayHidden = false) {
   state.poseRunning = false;
   state.simRunning = false;
   cancelAnimationFrame(state.rafId);
@@ -892,10 +936,13 @@ function stopCameraOrSim() {
   el('poseVideo').srcObject = null;
   el('startCamBtn').classList.remove('hidden');
   el('stopCamBtn').classList.add('hidden');
-  el('poseOverlayHint').classList.remove('hidden');
+  if (!keepOverlayHidden && state.stageMode === 'camera') {
+    el('poseOverlayHint').classList.remove('hidden');
+  }
 }
 
 el('startCamBtn').addEventListener('click', async () => {
+  setStageMode('camera');
   stopCameraOrSim();
   el('camStatus').textContent = 'Requesting camera & loading MediaPipe Pose tracker…';
   try {
@@ -946,6 +993,7 @@ el('stopCamBtn').addEventListener('click', () => {
 });
 
 el('simSetBtn').addEventListener('click', () => {
+  setStageMode('camera');
   stopCameraOrSim();
   el('poseOverlayHint').classList.add('hidden');
   el('startCamBtn').classList.add('hidden');
@@ -1897,6 +1945,7 @@ async function init() {
   const latestRun = readJSON(KEYS.runs, []).find((r) => Array.isArray(r.coords) && r.coords.length >= 2);
   renderRunRoute(latestRun?.coords || DEMO_5K_LOOP, latestRun?.km || 5.0, latestRun ? `Latest Run · ${latestRun.km} km` : '5K City Park Loop (Preview)');
   renderExercises();
+  setStageMode('model3d');
   renderSavedPlaylists();
   requestAnimationFrame(positionNavSliders);
   setTimeout(positionNavSliders, 120);

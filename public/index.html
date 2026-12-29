@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=13" />
+  <link rel="stylesheet" href="/styles.css?v=14" />
 </head>
 <body>
   <!-- Sticky Top Navigation Bar -->
@@ -410,14 +410,26 @@
 
       <div class="grid-formcheck">
         <div class="card camera-card">
+          <div class="stage-mode-bar">
+            <div class="segmented" role="group" aria-label="Stage view mode">
+              <button type="button" class="seg-btn active" data-stage-mode="model3d">3D Model Guide</button>
+              <button type="button" class="seg-btn" data-stage-mode="camera">Live Camera &amp; Pose</button>
+            </div>
+            <span class="stage-drag-hint">Drag 360° · Scroll to zoom</span>
+          </div>
           <div class="camera-stage">
+            <iframe id="model3dFrame" class="model3d-frame" title="Interactive 3D gym exercise model" frameborder="0" allow="autoplay; fullscreen; xr-spatial-tracking" allowfullscreen loading="lazy"></iframe>
+            <div id="model3dCueBar" class="model3d-cue-bar">
+              <strong id="model3dTitle">Barbell Squats</strong>
+              <span id="model3dCue">Break parallel smoothly, knees out, chest tall.</span>
+            </div>
             <video id="poseVideo" playsinline autoplay muted></video>
             <canvas id="poseCanvas" width="640" height="480"></canvas>
-            <div id="poseOverlayHint" class="camera-hint">
+            <div id="poseOverlayHint" class="camera-hint hidden">
               <h3>Ready to check your <span id="activeExerciseTitle">Squats</span></h3>
               <p>Click <strong>Start Camera</strong> to track live joint coordinates, or click <strong>Simulate Demo Set</strong> to preview the skeleton &amp; injury analysis without a webcam.</p>
             </div>
-            <div class="hud-top">
+            <div id="hudTop" class="hud-top hidden">
               <span id="formLiveBadge" class="hud-pill hud-neutral">IDLE</span>
               <span class="hud-pill hud-reps mono">REPS: <strong id="repCount">0</strong></span>
               <span class="hud-pill mono">TIME: <strong id="setTimer">0s</strong></span>
@@ -1152,6 +1164,6 @@
     <strong>AKHADA</strong> · Your Personal Gym &amp; Fitness Companion
   </footer>
 
-  <script type="module" src="/app.js?v=20"></script>
+  <script type="module" src="/app.js?v=21"></script>
 </body>
 </html>
