@@ -1060,7 +1060,7 @@ const AIT_MINI_SVG = `
     <circle cx="60" cy="60" r="56" fill="#1E1F22" />
     <rect x="28" y="26" width="64" height="72" rx="30" fill="#E8AE84" />
     <path d="M28 50C28 31 41 21 60 21C79 21 92 31 92 50V44H28V50Z" fill="#141414" />
-    <rect x="25" y="38" width="70" height="12" rx="6" fill="#D85B38" />
+    <rect x="25" y="38" width="70" height="12" rx="6" fill="#F24830" />
     <path d="M38 59L54 63" stroke="#141414" stroke-width="5" stroke-linecap="round" />
     <path d="M82 59L66 63" stroke="#141414" stroke-width="5" stroke-linecap="round" />
     <circle cx="46" cy="69" r="4.5" fill="#141414" />
@@ -1652,12 +1652,12 @@ function renderRunRoute(coords, totalKm = 5.0, title = 'Sample 5K City Loop') {
     elevSvg.innerHTML = `
       <defs>
         <linearGradient id="elevFill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#c8ff3e" stop-opacity="0.38" />
-          <stop offset="100%" stop-color="#c8ff3e" stop-opacity="0" />
+          <stop offset="0%" stop-color="#f24830" stop-opacity="0.24" />
+          <stop offset="100%" stop-color="#f24830" stop-opacity="0.01" />
         </linearGradient>
       </defs>
       <polygon points="0,94 ${ptsStr} 280,94" fill="url(#elevFill)" />
-      <polyline points="${ptsStr}" fill="none" stroke="#c8ff3e" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />`;
+      <polyline points="${ptsStr}" fill="none" stroke="#f24830" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />`;
   }
 
   const splitsEl = el('runSplitChips');
@@ -1730,10 +1730,10 @@ function renderProfileDashboard() {
       const x = 22 + i * 56;
       const h = Math.max(10, Math.round((d.val / maxV) * 118));
       const y = 138 - h;
-      const fill = i === 6 ? '#c8ff3e' : '#38bdf8';
-      return `<rect x="${x}" y="${y}" width="32" height="${h}" rx="10" fill="${fill}" opacity="${i === 6 ? 1 : 0.72}" />
-        <text x="${x + 16}" y="${y - 6}" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="JetBrains Mono">${d.val.toFixed(1)}</text>
-        <text x="${x + 16}" y="158" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="700">${d.label}</text>`;
+      const fill = i === 6 ? '#f24830' : '#111113';
+      return `<rect x="${x}" y="${y}" width="32" height="${h}" rx="10" fill="${fill}" opacity="${i === 6 ? 1 : 0.14}" />
+        <text x="${x + 16}" y="${y - 6}" text-anchor="middle" fill="#111113" font-size="10" font-weight="700" font-family="JetBrains Mono">${d.val.toFixed(1)}</text>
+        <text x="${x + 16}" y="158" text-anchor="middle" fill="#6e6e73" font-size="11" font-weight="600">${d.label}</text>`;
     }).join('');
   }
 

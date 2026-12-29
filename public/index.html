@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=11" />
+  <link rel="stylesheet" href="/styles.css?v=12" />
 </head>
 <body>
   <!-- Sticky Top Navigation Bar -->
@@ -18,22 +18,17 @@
       <a href="#dashboard" class="brand-link" data-goto="dashboard" aria-label="Akhada Home">
         <svg class="brand-logo" viewBox="0 0 64 64" width="42" height="42" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <defs>
-            <linearGradient id="navLogoBg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#191E28" />
-              <stop offset="100%" stop-color="#090B0F" />
-            </linearGradient>
-            <linearGradient id="navLogoEmber" x1="14" y1="52" x2="50" y2="10" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#84CC16" />
-              <stop offset="55%" stop-color="#C8FF3E" />
-              <stop offset="100%" stop-color="#E9FF9E" />
+            <linearGradient id="navLogoEmber" x1="14" y1="50" x2="50" y2="10" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#D93822" />
+              <stop offset="55%" stop-color="#F24830" />
+              <stop offset="100%" stop-color="#FF7A5C" />
             </linearGradient>
           </defs>
-          <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#navLogoBg)" />
-          <rect x="3" y="3" width="58" height="58" rx="15" stroke="#C8FF3E" stroke-opacity="0.28" stroke-width="1.5" />
-          <path d="M15.5 49L28.8 14.2C29.4 12.6 30.8 11.5 32.5 11.5H33C34.7 11.5 36.1 12.6 36.7 14.2L50 49H40.6L32.8 26.5L25 49H15.5Z" fill="url(#navLogoEmber)" />
-          <path d="M22.2 38.5H43.4L40.8 44.5H24.8L22.2 38.5Z" fill="#0A0C10" />
-          <rect x="25.2" y="39.5" width="15.2" height="4" rx="2" fill="#FFFFFF" />
-          <circle cx="32.8" cy="20.4" r="2.6" fill="#FF5C35" />
+          <rect x="2" y="2" width="60" height="60" rx="16" fill="#111113" />
+          <path d="M16 49L29 14.2C29.6 12.6 31 11.5 32.7 11.5H33.3C35 11.5 36.4 12.6 37 14.2L50 49H40.6L33 26.8L25.4 49H16Z" fill="url(#navLogoEmber)" />
+          <path d="M22.5 38.5H43.5L41 44.5H25L22.5 38.5Z" fill="#111113" />
+          <rect x="25.5" y="39.5" width="15" height="4" rx="2" fill="#FFFFFF" />
+          <circle cx="33" cy="20.4" r="2.3" fill="#FFFFFF" />
         </svg>
         <div>
           <span class="brand-title">AKHADA</span>
@@ -543,21 +538,21 @@
               <svg id="runRouteSvg" class="route-svg" viewBox="0 0 640 240" role="img" aria-label="Running route path map">
                 <defs>
                   <linearGradient id="routeStroke" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stop-color="#FF5C35" />
-                    <stop offset="55%" stop-color="#F59E0B" />
-                    <stop offset="100%" stop-color="#C8FF3E" />
+                    <stop offset="0%" stop-color="#F24830" />
+                    <stop offset="55%" stop-color="#FF6B4A" />
+                    <stop offset="100%" stop-color="#10B981" />
                   </linearGradient>
                   <pattern id="topoGrid" width="32" height="32" patternUnits="userSpaceOnUse">
-                    <path d="M 32 0 L 0 0 0 32" fill="none" stroke="rgba(255,255,255,0.045)" stroke-width="1" />
+                    <path d="M 32 0 L 0 0 0 32" fill="none" stroke="rgba(17,17,19,0.055)" stroke-width="1" />
                   </pattern>
                 </defs>
                 <rect width="640" height="240" fill="url(#topoGrid)" />
-                <path d="M-10 185 Q130 140 260 175 T520 130 T660 165" fill="none" stroke="rgba(56,189,248,0.08)" stroke-width="2" />
-                <path d="M-10 75 Q180 110 340 60 T660 95" fill="none" stroke="rgba(56,189,248,0.07)" stroke-width="1.5" />
-                <path id="runRouteGlow" d="" fill="none" stroke="#FF5C35" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity="0.2" />
+                <path d="M-10 185 Q130 140 260 175 T520 130 T660 165" fill="none" stroke="rgba(14,165,233,0.14)" stroke-width="2" />
+                <path d="M-10 75 Q180 110 340 60 T660 95" fill="none" stroke="rgba(14,165,233,0.11)" stroke-width="1.5" />
+                <path id="runRouteGlow" d="" fill="none" stroke="#F24830" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" opacity="0.16" />
                 <path id="runRoutePath" d="" fill="none" stroke="url(#routeStroke)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
-                <circle id="runStartDot" cx="0" cy="0" r="7" fill="#C8FF3E" stroke="#0A0C10" stroke-width="3" opacity="0" />
-                <circle id="runEndDot" cx="0" cy="0" r="8" fill="#FF5C35" stroke="#ffffff" stroke-width="2.5" opacity="0" />
+                <circle id="runStartDot" cx="0" cy="0" r="7" fill="#10B981" stroke="#FFFFFF" stroke-width="3" opacity="0" />
+                <circle id="runEndDot" cx="0" cy="0" r="8" fill="#F24830" stroke="#FFFFFF" stroke-width="3" opacity="0" />
               </svg>
               <div class="route-overlay-legend">
                 <span><i class="dot dot-volt"></i> Start</span>
@@ -723,7 +718,7 @@
               <rect x="89" y="54" width="12" height="22" rx="6" fill="#D89A72" />
               <rect x="28" y="26" width="64" height="72" rx="30" fill="#E8AE84" />
               <path d="M28 50C28 31 41 21 60 21C79 21 92 31 92 50V44H28V50Z" fill="#0A0C10" />
-              <rect x="25" y="38" width="70" height="12" rx="6" fill="#C8FF3E" />
+              <rect x="25" y="38" width="70" height="12" rx="6" fill="#F24830" />
               <rect x="33" y="42" width="54" height="3" rx="1.5" fill="#FFFFFF" opacity="0.55" />
               <path d="M38 59L54 63" stroke="#0A0C10" stroke-width="5" stroke-linecap="round" />
               <path d="M82 59L66 63" stroke="#0A0C10" stroke-width="5" stroke-linecap="round" />
@@ -773,7 +768,7 @@
                 <circle cx="60" cy="60" r="56" fill="#0F131A" />
                 <rect x="28" y="26" width="64" height="72" rx="30" fill="#E8AE84" />
                 <path d="M28 50C28 31 41 21 60 21C79 21 92 31 92 50V44H28V50Z" fill="#0A0C10" />
-                <rect x="25" y="38" width="70" height="12" rx="6" fill="#C8FF3E" />
+                <rect x="25" y="38" width="70" height="12" rx="6" fill="#F24830" />
                 <path d="M38 59L54 63" stroke="#0A0C10" stroke-width="5" stroke-linecap="round" />
                 <path d="M82 59L66 63" stroke="#0A0C10" stroke-width="5" stroke-linecap="round" />
                 <circle cx="46" cy="69" r="4.5" fill="#0A0C10" />
@@ -1157,6 +1152,6 @@
     <strong>AKHADA</strong> · Your Personal Gym &amp; Fitness Companion
   </footer>
 
-  <script type="module" src="/app.js?v=18"></script>
+  <script type="module" src="/app.js?v=19"></script>
 </body>
 </html>
