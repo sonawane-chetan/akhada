@@ -85,7 +85,7 @@ const ALLOWED_AUDIO_MIMES = new Set([
 
 const CSP_POLICY = [
   "default-src 'self'",
-  "script-src 'self' https://cdn.jsdelivr.net",
+  "script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' data: blob: https:",
@@ -104,7 +104,7 @@ const SECURITY_HEADERS = {
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'X-Frame-Options': 'SAMEORIGIN',
   'Content-Security-Policy': CSP_POLICY,
-  'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(self), accelerometer=(), gyroscope=()'
+  'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(self), accelerometer=(), gyroscope=(), xr-spatial-tracking=()'
 };
 
 function getSecurityHeaders(req) {

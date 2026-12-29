@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20" />
+  <link rel="stylesheet" href="/styles.css?v=21" />
 </head>
 <body>
   <!-- Sticky Top Navigation Bar -->
@@ -39,12 +39,12 @@
 
     <nav class="nav-links" aria-label="Main navigation">
       <span class="nav-slider" id="navSlider" aria-hidden="true"></span>
-      <button type="button" class="nav-btn active" data-view="dashboard">Dashboard</button>
+      <button type="button" class="nav-btn active" data-view="dashboard">Home</button>
       <button type="button" class="nav-btn" data-view="formcheck">Form Check</button>
-      <button type="button" class="nav-btn" data-view="cardio">Cardio &amp; Run</button>
-      <button type="button" class="nav-btn" data-view="plan">Fit &amp; Diet Plan</button>
+      <button type="button" class="nav-btn" data-view="cardio">Cardio</button>
+      <button type="button" class="nav-btn" data-view="plan">Fit &amp; Diet</button>
       <button type="button" class="nav-btn" data-view="buddy">Amit Bhai</button>
-      <button type="button" class="nav-btn" data-view="music">Music &amp; Spotify</button>
+      <button type="button" class="nav-btn" data-view="music">Music</button>
       <button type="button" class="nav-btn" data-view="profile">Profile</button>
     </nav>
 
@@ -87,8 +87,8 @@
           <p id="heroSub" class="hero-sub">Log sets in 10 Indian languages, check your form live with camera joint tracking, and stay disciplined with Amit Bhai.</p>
           <div class="hero-actions">
             <button type="button" class="btn btn-primary" data-goto="formcheck">Start Form Check Cam</button>
-            <button type="button" class="btn btn-outline" data-goto="plan">Build My Fit &amp; Diet Plan</button>
-            <button type="button" class="btn btn-ghost" data-goto="buddy">Talk to Amit Bhai</button>
+            <button type="button" class="btn btn-outline" data-goto="plan">Build Fit &amp; Diet Plan</button>
+            <button type="button" class="btn btn-secondary" data-goto="buddy">Talk to Amit Bhai</button>
           </div>
           <div class="hero-quick-strip" role="group" aria-label="Quick start workouts">
             <button type="button" class="quick-start-pill" data-quick-mode="gym" data-quick-ex="Squats">Squats Cam →</button>
@@ -419,10 +419,6 @@
           </div>
           <div class="camera-stage">
             <iframe id="model3dFrame" class="model3d-frame" title="Interactive 3D gym exercise model" frameborder="0" allow="autoplay; fullscreen" referrerpolicy="no-referrer" allowfullscreen loading="lazy"></iframe>
-            <div id="model3dCueBar" class="model3d-cue-bar">
-              <strong id="model3dTitle">Barbell Squats</strong>
-              <span id="model3dCue">Break parallel smoothly, knees out, chest tall.</span>
-            </div>
             <video id="poseVideo" playsinline autoplay muted></video>
             <canvas id="poseCanvas" width="640" height="480"></canvas>
             <div id="poseOverlayHint" class="camera-hint hidden">
@@ -434,6 +430,10 @@
               <span class="hud-pill hud-reps mono">REPS: <strong id="repCount">0</strong></span>
               <span class="hud-pill mono">TIME: <strong id="setTimer">0s</strong></span>
             </div>
+          </div>
+          <div id="model3dCueBar" class="model3d-cue-bar">
+            <strong id="model3dTitle">Barbell Squats</strong>
+            <span id="model3dCue">Break parallel smoothly, knees out, chest tall.</span>
           </div>
 
           <div class="btn-row space-between camera-controls">
@@ -459,7 +459,7 @@
               <div class="joint-meter"><span>Hip</span><strong>—°</strong><div class="jm-track"><i style="width:0%"></i></div></div>
               <div class="joint-meter"><span>Knee</span><strong>—°</strong><div class="jm-track"><i style="width:0%"></i></div></div>
               <div class="joint-meter"><span>Torso Tilt</span><strong>—°</strong><div class="jm-track"><i style="width:0%"></i></div></div>
-              <div class="joint-meter"><span>Active Focus</span><strong>Ready</strong><div class="jm-track"><i style="width:100%"></i></div></div>
+              <div class="joint-meter focus-status-tile"><span>Active Focus</span><strong>Ready</strong></div>
             </div>
             <details class="coords-drawer">
               <summary>Show raw (x, y) coordinates</summary>
@@ -832,7 +832,7 @@
             <input type="checkbox" id="buddyAutoSpeak" />
             <span>Auto-Speak</span>
           </label>
-          <a href="/voices" class="quick-pill" style="text-decoration:none;font-size:0.74rem;padding:0.28rem 0.75rem;">Voice Studio (60 Voices) →</a>
+          <a href="/voices" class="btn btn-outline btn-sm">Voice Studio (60 Voices) →</a>
         </div>
       </div>
 
@@ -881,7 +881,13 @@
         </div>
 
         <form id="buddyForm" class="buddy-input-row">
-          <button type="button" id="buddyMicBtn" class="btn btn-secondary" aria-label="Speak to Amit Bhai">🎤</button>
+        <button type="button" id="buddyMicBtn" class="btn btn-secondary" aria-label="Speak to Amit Bhai">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="3" width="6" height="11" rx="3"></rect>
+            <path d="M5 11a7 7 0 0 0 14 0"></path>
+            <line x1="12" y1="18" x2="12" y2="21"></line>
+          </svg>
+        </button>
           <input id="buddyInput" type="text" placeholder="Ask Amit Bhai in Hinglish… e.g. Bhai aaj back day hai, kya start karu?" required />
           <button type="submit" id="buddySendBtn" class="btn btn-primary">Send</button>
         </form>
@@ -899,7 +905,7 @@
         </div>
       </div>
 
-      <div class="grid-2">
+      <div class="grid-2 music-grid">
         <div class="card">
           <div class="card-head tight">
             <h2>1. Workout Auto-Play Moods</h2>
@@ -917,7 +923,7 @@
                   <strong>Heavy Lift</strong>
                   <span>PR Sets · Beast Mode</span>
                   <div class="fc-actions">
-                    <button type="button" class="fc-btn fc-play-btn">▶ Play</button>
+                    <button type="button" class="fc-btn fc-play-btn"><svg viewBox="0 0 12 12" width="10" height="10" fill="currentColor" aria-hidden="true"><polygon points="2,1 11,6 2,11"></polygon></svg> Play</button>
                     <button type="button" class="fc-btn fc-flip-btn" aria-label="Flip tip card">Tip ↻</button>
                   </div>
                 </div>
@@ -939,7 +945,7 @@
                   <strong>HIIT / Cardio</strong>
                   <span>Sprints · Sports Drills</span>
                   <div class="fc-actions">
-                    <button type="button" class="fc-btn fc-play-btn">▶ Play</button>
+                    <button type="button" class="fc-btn fc-play-btn"><svg viewBox="0 0 12 12" width="10" height="10" fill="currentColor" aria-hidden="true"><polygon points="2,1 11,6 2,11"></polygon></svg> Play</button>
                     <button type="button" class="fc-btn fc-flip-btn" aria-label="Flip tip card">Tip ↻</button>
                   </div>
                 </div>
@@ -961,7 +967,7 @@
                   <strong>Warm-up</strong>
                   <span>Mobility · Groove Build</span>
                   <div class="fc-actions">
-                    <button type="button" class="fc-btn fc-play-btn">▶ Play</button>
+                    <button type="button" class="fc-btn fc-play-btn"><svg viewBox="0 0 12 12" width="10" height="10" fill="currentColor" aria-hidden="true"><polygon points="2,1 11,6 2,11"></polygon></svg> Play</button>
                     <button type="button" class="fc-btn fc-flip-btn" aria-label="Flip tip card">Tip ↻</button>
                   </div>
                 </div>
@@ -983,7 +989,7 @@
                   <strong>Cooldown</strong>
                   <span>Stretch · Recovery</span>
                   <div class="fc-actions">
-                    <button type="button" class="fc-btn fc-play-btn">▶ Play</button>
+                    <button type="button" class="fc-btn fc-play-btn"><svg viewBox="0 0 12 12" width="10" height="10" fill="currentColor" aria-hidden="true"><polygon points="2,1 11,6 2,11"></polygon></svg> Play</button>
                     <button type="button" class="fc-btn fc-flip-btn" aria-label="Flip tip card">Tip ↻</button>
                   </div>
                 </div>
@@ -1004,7 +1010,7 @@
                 <button type="submit" class="btn btn-primary btn-sm">Load My Playlist</button>
                 <label class="btn btn-secondary btn-sm file-label">
                   Upload .txt/.csv Tracklist
-                  <input id="playlistFileInput" type="file" accept=".txt,.csv" hidden />
+                  <input id="playlistFileInput" type="file" accept=".txt,.csv" class="sr-only" />
                 </label>
               </div>
             </form>
@@ -1150,7 +1156,7 @@
           <form id="profileForm" class="profile-grid" style="max-width:none;">
         <label class="field">
           <span>Full Name</span>
-          <input id="profName" type="text" placeholder="e.g. Chetan Sonawane" required />
+          <input id="profName" type="text" placeholder="Your full name" required />
         </label>
         <label class="field">
           <span>Email</span>
@@ -1244,19 +1250,40 @@
   <!-- Mobile Bottom Navigation Bar (shown on phone screens) -->
   <nav class="mobile-nav" aria-label="Mobile navigation">
     <span class="mnav-slider" id="mnavSlider" aria-hidden="true"></span>
-    <button type="button" class="mnav-btn active" data-view="dashboard"><span>Home</span></button>
-    <button type="button" class="mnav-btn" data-view="formcheck"><span>Form</span></button>
-    <button type="button" class="mnav-btn" data-view="cardio"><span>Run</span></button>
-    <button type="button" class="mnav-btn" data-view="plan"><span>Plan</span></button>
-    <button type="button" class="mnav-btn" data-view="buddy"><span>Coach</span></button>
-    <button type="button" class="mnav-btn" data-view="music"><span>Music</span></button>
-    <button type="button" class="mnav-btn" data-view="profile"><span>Me</span></button>
+    <button type="button" class="mnav-btn active" data-view="dashboard">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V20h14V9.5"></path></svg>
+      <span>Home</span>
+    </button>
+    <button type="button" class="mnav-btn" data-view="formcheck">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"></path><circle cx="12" cy="13" r="3"></circle></svg>
+      <span>Form</span>
+    </button>
+    <button type="button" class="mnav-btn" data-view="cardio">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"></path></svg>
+      <span>Run</span>
+    </button>
+    <button type="button" class="mnav-btn" data-view="plan">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"></path></svg>
+      <span>Plan</span>
+    </button>
+    <button type="button" class="mnav-btn" data-view="buddy">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"></path></svg>
+      <span>Coach</span>
+    </button>
+    <button type="button" class="mnav-btn" data-view="music">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+      <span>Music</span>
+    </button>
+    <button type="button" class="mnav-btn" data-view="profile">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M5 20c1.5-4 12.5-4 14 0"></path></svg>
+      <span>Me</span>
+    </button>
   </nav>
 
   <footer class="footer">
     <strong>AKHADA</strong> · Your Personal Gym &amp; Fitness Companion · <a href="/voices" style="color:var(--crimson-bright);text-decoration:none;font-weight:700;">Voice Studio</a>
   </footer>
 
-  <script type="module" src="/app.js?v=27"></script>
+  <script type="module" src="/app.js?v=28"></script>
 </body>
 </html>

@@ -1895,17 +1895,29 @@ function renderAnalytics(range = currentAnalyticsRange) {
 
   const mult = range === 'day' ? 1 : range === 'month' ? 30 : 7;
   const targetKm = Number((goalKmDaily * mult).toFixed(1));
-  const totalRunKm = runs.reduce((sum, r) => sum + Number(r.km || 0), 0);
+  const cutoffDate = new Date();
+  cutoffDate.setHours(0, 0, 0, 0);
+  if (range === 'week') cutoffDate.setDate(cutoffDate.getDate() - 6);
+  else if (range === 'month') cutoffDate.setDate(cutoffDate.getDate() - 29);
+  const cutoffKey = `${cutoffDate.getFullYear()}-${String(cutoffDate.getMonth() + 1).padStart(2, '0')}-${String(cutoffDate.getDate()).padStart(2, '0')}`;
 
-  // 1. Update 3 circular progress rings (strictly real logged data)
-  el('ringCardioVal').textContent = `${totalRunKm.toFixed(1)} / ${targetKm} km`;
-  el('ringCardioSub').textContent = totalRunKm > 0 ? `${runs.length} tracked run(s)` : 'Log a run to track';
-  setRing('ringCardioArc', 'ringCardioPct', totalRunKm / Math.max(0.1, targetKm));
+  const rangeRuns = runs.filter((r) => !r.date || r.date >= cutoffKey);
+  const rangeLogs = logs.filter((l) => !l.date || l.date >= cutoffKey);
+  const rangeRunKm = rangeRuns.reduce((sum, r) => sum + Number(r.km || 0), 0);
+
+  // 1. Update 3 circular progress rings (strictly real range-filtered data)
+  const cardioHeading = el('ringCardioVal')?.previousElementSibling;
+  if (cardioHeading) {
+    cardioHeading.textContent = range === 'day' ? "TODAY'S CARDIO" : range === 'month' ? 'MONTHLY CARDIO' : 'WEEKLY CARDIO';
+  }
+  el('ringCardioVal').textContent = `${rangeRunKm.toFixed(1)} / ${targetKm} km`;
+  el('ringCardioSub').textContent = rangeRunKm > 0 ? `${rangeRuns.length} tracked run(s)` : 'Log a run to track';
+  setRing('ringCardioArc', 'ringCardioPct', rangeRunKm / Math.max(0.1, targetKm));
 
   const workoutGoal = range === 'day' ? 2 : range === 'month' ? 24 : 8;
-  const workoutDone = logs.length + state.cameraSets;
+  const workoutDone = rangeLogs.length + state.cameraSets;
   el('ringWorkoutVal').textContent = `${workoutDone} / ${workoutGoal}`;
-  el('ringWorkoutSub').textContent = `${logs.length} logs · ${state.cameraSets} cam sets`;
+  el('ringWorkoutSub').textContent = `${rangeLogs.length} logs · ${state.cameraSets} cam sets`;
   setRing('ringWorkoutArc', 'ringWorkoutPct', workoutDone / Math.max(1, workoutGoal));
 
   el('ringWaterVal').textContent = `${todayWaterL.toFixed(2)} / ${waterGoalL} L`;
@@ -1984,7 +1996,7 @@ function renderAnalytics(range = currentAnalyticsRange) {
   const slotW = (W - 36) / 7;
   el('distanceBarsSvg').innerHTML = `
     <line x1="18" y1="${goalY.toFixed(1)}" x2="${W - 18}" y2="${goalY.toFixed(1)}" stroke="#ff4d5a" stroke-width="1.5" stroke-dasharray="4,4" opacity="0.8"/>
-    <text x="${W - 18}" y="${(goalY - 5).toFixed(1)}" text-anchor="end" fill="#ff4d5a" font-size="10" font-weight="700">Goal ${goalKmDaily.toFixed(1)}km</text>
+    <text x="18" y="${Math.max(12, goalY - 6).toFixed(1)}" text-anchor="start" fill="#ff4d5a" font-size="10" font-weight="700">Goal ${goalKmDaily.toFixed(1)}km</text>
     ${dayKms.map((v, i) => {
       const h = Math.max(4, (v / maxKm) * (H - padT - padB));
       const x = 18 + i * slotW + slotW * 0.25;
@@ -2111,6 +2123,7 @@ function getDailyRunGoalKm(profile) {
 }
 
 function updateHealthAndCardioUI() {
+  const hasProfile = Boolean(state.profile && state.profile.weightKg && state.profile.heightCm);
   const p = state.profile || { age: 22, weightKg: 70, heightCm: 174, goal: 'muscle_gain', dob: '2004-01-15' };
   const age = calcAge(p.dob) || p.age || 22;
   const weight = Number(p.weightKg) || 70;
@@ -2129,12 +2142,12 @@ function updateHealthAndCardioUI() {
   const currentL = todayWater.date === getTodayKey() ? Number(todayWater.liters) : 0;
 
   if (el('healthStatusBadge')) {
-    el('healthStatusBadge').textContent = `${bmiCat} BMI`;
-    el('hlBmi').textContent = `${bmiVal} (${bmiCat})`;
-    el('hlWeightRange').textContent = `Healthy: ${minHealthyKg}–${maxHealthyKg} kg`;
-    el('hlMaxHr').textContent = `${maxHr} bpm max`;
-    el('hlHrZone').textContent = `Cardio zone: ${hrLow}–${hrHigh} bpm`;
-    el('hlBmr').textContent = `${bmr} kcal BMR`;
+    el('healthStatusBadge').textContent = hasProfile ? `${bmiCat} BMI` : 'Profile Pending';
+    el('hlBmi').textContent = hasProfile ? `${bmiVal} (${bmiCat})` : '—';
+    el('hlWeightRange').textContent = hasProfile ? `Healthy: ${minHealthyKg}–${maxHealthyKg} kg` : 'Save body stats in Profile';
+    el('hlMaxHr').textContent = hasProfile ? `${maxHr} bpm max` : '— bpm';
+    el('hlHrZone').textContent = hasProfile ? `Cardio zone: ${hrLow}–${hrHigh} bpm` : 'Set DOB in Profile';
+    el('hlBmr').textContent = hasProfile ? `${bmr} kcal BMR` : '— kcal';
     el('hlSteps').textContent = p.goal === 'fat_loss' ? 'Steps: 10,000+/day' : 'Steps: 8,000+/day';
     el('hlWater').textContent = `${currentL.toFixed(2)} / ${waterGoalL} L`;
   }
@@ -2153,12 +2166,14 @@ function updateHealthAndCardioUI() {
     el('cardioTodayKm').textContent = `${todayKm.toFixed(2)} km`;
     el('cardioGoalSub').textContent = `of ${goalKm.toFixed(1)} km daily goal`;
     el('cardioCalories').textContent = `${todayCals} kcal`;
-    el('cardioHrTarget').textContent = `${hrLow}–${hrHigh} bpm`;
+    el('cardioHrTarget').textContent = hasProfile ? `${hrLow}–${hrHigh} bpm` : '— bpm';
     el('cardioPctLabel').textContent = `${pct}%`;
     el('cardioProgressFill').style.width = `${pct}%`;
-    el('cardioPlanNote').textContent = p.goal === 'fat_loss'
-      ? `Fat-loss target: run/brisk-walk ${goalKm.toFixed(1)} km/day staying around ${hrLow}–${hrHigh} bpm.`
-      : `For your ${(p.goal || 'fitness').replace('_', ' ')} goal (Age ${age}, BMI ${bmiVal}), aim for ${goalKm.toFixed(1)} km/day at an easy conversational pace.`;
+    el('cardioPlanNote').textContent = hasProfile
+      ? (p.goal === 'fat_loss'
+          ? `Fat-loss target: run/brisk-walk ${goalKm.toFixed(1)} km/day staying around ${hrLow}–${hrHigh} bpm.`
+          : `For your ${(p.goal || 'fitness').replace('_', ' ')} goal (Age ${age}, BMI ${bmiVal}), aim for ${goalKm.toFixed(1)} km/day at an easy conversational pace.`)
+      : 'Save your Profile stats (DOB, weight, height) for exact HR zone and daily km targets.';
     renderRuns(runs);
   }
   renderAnalytics();
@@ -2213,7 +2228,7 @@ function saveRunEntry(km, minutes, feel = 'GPS Run', coords = null) {
   writeJSON(KEYS.runs, runs.slice(0, 30));
   updateHealthAndCardioUI();
   renderProfileDashboard();
-  renderRunRoute(coords, km, `${feel} · ${km.toFixed(2)} km`);
+  renderRunRoute(coords, km, `${feel} · ${km.toFixed(2)} km`, pace > 0 ? pace : null);
 }
 
 const DEMO_5K_LOOP = [
@@ -2274,19 +2289,20 @@ function renderRunRoute(coords, totalKm = 5.0, title = 'Sample 5K City Loop', ac
   const splitsEl = el('runSplitChips');
   if (splitsEl) {
     splitsEl.textContent = '';
-    const isPreview = !Array.isArray(coords) || coords.length < 2;
-    const count = Math.min(6, Math.max(1, Math.round(totalKm || 5)));
     const basePace = Number(actualPace) > 0 ? Number(actualPace) : null;
-    for (let k = 1; k <= count; k += 1) {
+    if (!basePace) {
       const chip = document.createElement('span');
       chip.className = 'split-chip';
-      if (basePace) {
-        chip.textContent = `K${k} · ${formatPaceMMSS(basePace)}`;
-      } else {
-        const dec = 5.4 + Math.sin(k * 1.4) * 0.35;
-        chip.textContent = `${isPreview ? 'Est. ' : ''}K${k} · ${formatPaceMMSS(dec)}`;
-      }
+      chip.textContent = 'Log a run to view pace splits';
       splitsEl.appendChild(chip);
+    } else {
+      const count = Math.min(6, Math.max(1, Math.round(totalKm || 1)));
+      for (let k = 1; k <= count; k += 1) {
+        const chip = document.createElement('span');
+        chip.className = 'split-chip';
+        chip.textContent = `K${k} · ${formatPaceMMSS(basePace)}`;
+        splitsEl.appendChild(chip);
+      }
     }
   }
 }
@@ -2557,7 +2573,7 @@ function renderProfileDashboard() {
           .slice(0, 5)
           .map((m) => `<span class="rank-pill"><i style="background:${activeColor}"></i>${MUSCLE_LABELS[m] || m}</span>`)
           .join('')
-      : '<span class="rank-pill">No activity last week yet</span>';
+      : `<span class="rank-pill">${isThisWeek ? 'No activity this week yet' : 'No activity last week yet'}</span>`;
   }
 
   // Best Runs Ranked List
