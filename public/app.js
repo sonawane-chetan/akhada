@@ -56,6 +56,7 @@ const state = {
   // Pose tracking
   poseRunning: false,
   simRunning: false,
+  poseStartToken: 0,
   poseStream: null,
   poseLandmarker: null,
   rafId: null,
@@ -124,6 +125,9 @@ function positionNavSliders() {
 window.addEventListener('resize', positionNavSliders);
 
 function switchView(viewName) {
+  if (viewName !== 'formcheck' && (state.poseRunning || state.simRunning)) {
+    stopCameraOrSim(true);
+  }
   document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
   document.querySelectorAll('.nav-btn, .mnav-btn').forEach((b) => b.classList.remove('active'));
   const target = el(`view-${viewName}`);
@@ -160,9 +164,10 @@ function updateProfileUI() {
     const cals = p.goal === 'fat_loss' ? Math.max(1500, Math.round(w * 24)) : Math.round(w * 32);
     const prot = Math.round(w * 1.6);
 
+    const goalLabels = { fat_loss: 'Fat Loss', muscle_gain: 'Muscle', strength: 'Strength', stay_fit: 'Stay Fit' };
     el('miniAge').textContent = age;
     el('miniBmi').textContent = bmi;
-    el('miniGoal').textContent = (p.goal || 'muscle').replace('_', ' ').split(' ')[0];
+    el('miniGoal').textContent = goalLabels[p.goal] || 'Muscle';
     el('kpiCalories').textContent = cals;
     el('kpiProtein').textContent = `${prot}g`;
     el('planProfileSummary').textContent = `${p.name} · Age ${age} · ${p.weightKg}kg · ${p.heightCm}cm (BMI ${bmi}) · ${p.workoutMode.toUpperCase()} · ${p.dietType.toUpperCase()}`;
@@ -175,10 +180,18 @@ function updateProfileUI() {
     el('profGoal').value = p.goal || 'muscle_gain';
     el('profMode').value = p.workoutMode || 'gym';
     el('profDiet').value = p.dietType || 'veg';
+    if (el('logoutBtn')) el('logoutBtn').classList.remove('hidden');
     updateLiveProfileCalc();
   } else {
     if (authLabel) authLabel.textContent = 'Sign In';
     if (authAvatar) authAvatar.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M5 20c1.5-4 12.5-4 14 0"></path></svg>';
+    if (el('miniAge')) el('miniAge').textContent = '—';
+    if (el('miniBmi')) el('miniBmi').textContent = '—';
+    if (el('miniGoal')) el('miniGoal').textContent = 'Muscle';
+    if (el('kpiCalories')) el('kpiCalories').textContent = '—';
+    if (el('kpiProtein')) el('kpiProtein').textContent = '—';
+    if (el('planProfileSummary')) el('planProfileSummary').textContent = 'Complete your Profile for exact calories, protein, and exercises.';
+    if (el('logoutBtn')) el('logoutBtn').classList.add('hidden');
   }
 
   // Sync Home/Gym segmented buttons
@@ -275,9 +288,16 @@ el('profileForm').addEventListener('submit', async (e) => {
 el('logoutBtn').addEventListener('click', () => {
   localStorage.removeItem(KEYS.auth);
   localStorage.removeItem(KEYS.profile);
+  localStorage.removeItem(KEYS.plan);
   state.profile = null;
+  state.plan = null;
+  el('profileForm')?.reset();
   el('heroGreeting').textContent = 'Ready to train, Champion?';
+  el('planOverviewBanner')?.classList.add('hidden');
+  updateLiveProfileCalc();
   updateProfileUI();
+  updateHealthAndCardioUI();
+  renderProfileDashboard();
   el('profileStatus').textContent = 'Signed out cleanly.';
 });
 
@@ -676,19 +696,22 @@ function syncPlanMealsToToday(plan) {
   const carbG = Math.max(80, Math.round((cals - protG * 4 - fatG * 9) / 4));
   const log = getMealLog();
   const buckets = { Breakfast: [], Lunch: [], Dinner: [], Snacks: [] };
-  const perMeal = meals.length;
+  const slotWeights = { Breakfast: 0.25, Lunch: 0.35, Dinner: 0.28, Snacks: 0.12 };
+  const rawSlots = meals.map((m) => mapPlanSlot(m.meal || ''));
+  const totalW = rawSlots.reduce((s, slot) => s + (slotWeights[slot] || 0.25), 0);
 
   meals.forEach((m, idx) => {
-    const slot = mapPlanSlot(m.meal || '');
+    const slot = rawSlots[idx];
+    const ratio = (slotWeights[slot] || 0.25) / Math.max(0.01, totalW);
     buckets[slot].push({
       id: `plan-${Date.now()}-${idx}`,
       name: (m.items || m.meal || 'Desi Meal').slice(0, 72),
       serving: m.meal || '1 serving',
-      kcal: Math.round(cals / perMeal),
-      p: Math.round(protG / perMeal),
-      c: Math.round(carbG / perMeal),
-      f: Math.round(fatG / perMeal),
-      fib: 6,
+      kcal: Math.round((cals * ratio) / 10) * 10,
+      p: Math.round(protG * ratio),
+      c: Math.round(carbG * ratio),
+      f: Math.round(fatG * ratio),
+      fib: slot === 'Snacks' ? 4 : 7,
       qty: 1
     });
   });
@@ -739,15 +762,15 @@ async function generatePlan() {
   el('generatePlanBtn').disabled = true;
   el('generatePlanBtn').textContent = 'Building Plan…';
   try {
-    const profile = state.profile || {
+    const base = state.profile || {
       name: 'Athlete',
       age: 22,
       weightKg: 70,
       heightCm: 174,
       goal: 'muscle_gain',
-      workoutMode: state.formMode,
       dietType: 'veg'
     };
+    const profile = { ...base, workoutMode: state.formMode || base.workoutMode || 'gym' };
     const res = await fetch('/api/plan', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -772,21 +795,26 @@ el('generatePlanBtn').addEventListener('click', generatePlan);
 el('translatePlanBtn').addEventListener('click', async () => {
   if (!state.plan?.summary) return;
   const targetLanguageCode = el('planTranslateSelect').value;
+  const cleanSummary = String(state.plan.summary).replace(/\*\*([^*]+)\*\*/g, '$1').replace(/[*_`#]+/g, '').trim();
   el('translatePlanBtn').disabled = true;
   try {
     const res = await fetch('/api/translate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        input: state.plan.summary,
-        sourceLanguageCode: 'auto',
+        input: cleanSummary,
+        sourceLanguageCode: 'en-IN',
         targetLanguageCode
       })
     });
     const data = await res.json();
-    if (data.ok && data.translation?.translatedText) {
+    if (res.ok && data.ok && data.translation?.translatedText) {
       el('planOverviewBanner').textContent = data.translation.translatedText;
+    } else {
+      el('planOverviewBanner').textContent = `Translation failed: ${data.error || res.status}`;
     }
+  } catch (err) {
+    el('planOverviewBanner').textContent = `Translation error: ${err.message}`;
   } finally {
     el('translatePlanBtn').disabled = false;
   }
@@ -813,7 +841,11 @@ function renderLogs() {
     li.className = 'session-item';
     const meta = document.createElement('div');
     meta.className = 'session-meta';
-    meta.innerHTML = `<span>${item.languageCode} · ${item.recommendation || 'logged'}</span><span>${item.time}</span>`;
+    const mLeft = document.createElement('span');
+    mLeft.textContent = `${item.languageCode || 'hi-IN'} · ${item.recommendation || 'logged'}`;
+    const mRight = document.createElement('span');
+    mRight.textContent = item.time || '';
+    meta.append(mLeft, mRight);
     const text = document.createElement('div');
     text.textContent = item.text.length > 90 ? `${item.text.slice(0, 90)}…` : item.text;
     li.append(meta, text);
@@ -887,7 +919,7 @@ el('logForm').addEventListener('submit', async (e) => {
     renderReadiness(data.readiness);
     state.history.push({ role: 'user', content: message }, { role: 'assistant', content: data.coach.reply });
     state.history = state.history.slice(-6);
-    saveLog({ text: message, languageCode: state.currentLanguage, recommendation: data.readiness?.recommendation, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+    saveLog({ date: getTodayKey(), text: message, languageCode: state.currentLanguage, recommendation: data.readiness?.recommendation, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
     setStatus(`Logged in ${state.currentLanguage}.`);
   } catch (err) {
     setStatus(`Error: ${err.message}`);
@@ -910,28 +942,33 @@ async function blobToBase64(blob) {
 
 async function speakText(text, audioEl) {
   const savedVoice = readJSON('akhada_voice_v2', {});
-  const res = await fetch('/api/speak', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      text,
-      languageCode: state.currentLanguage,
-      speaker: savedVoice.speaker || 'ashwin_en_sports_energetic',
-      model: savedVoice.model || 'bulbul:v4-flash',
-      pace: savedVoice.pace || 0.98,
-      temperature: savedVoice.temperature ?? 0.65
-    })
-  });
-  const data = await res.json();
-  if (data.ok && data.speech?.audioBase64) {
-    audioEl.src = `data:${data.speech.mimeType || 'audio/wav'};base64,${data.speech.audioBase64}`;
-    audioEl.classList.remove('hidden');
-    await audioEl.play().catch(() => {});
-  } else if ('speechSynthesis' in window) {
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = state.currentLanguage;
-    window.speechSynthesis.speak(u);
+  try {
+    const res = await fetch('/api/speak', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text,
+        languageCode: state.currentLanguage,
+        speaker: savedVoice.speaker || 'ashwin_en_sports_energetic',
+        model: savedVoice.model || 'bulbul:v4-flash',
+        pace: savedVoice.pace || 0.98,
+        temperature: savedVoice.temperature ?? 0.65
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `Audio failed (${res.status})`);
+    if (data.ok && data.speech?.audioBase64) {
+      audioEl.src = `data:${data.speech.mimeType || 'audio/wav'};base64,${data.speech.audioBase64}`;
+      audioEl.classList.remove('hidden');
+      await audioEl.play().catch(() => {});
+    } else if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = state.currentLanguage;
+      window.speechSynthesis.speak(u);
+    }
+  } catch (err) {
+    setStatus(`Audio error: ${err.message}`);
   }
 }
 
@@ -942,17 +979,22 @@ el('translateBtn').addEventListener('click', async () => {
   const targetLanguageCode = el('translateSelect').value;
   el('translateBtn').disabled = true;
   try {
+    const srcLang = state.currentLanguage && state.currentLanguage !== targetLanguageCode ? state.currentLanguage : 'hi-IN';
     const res = await fetch('/api/translate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ input: state.lastReply, sourceLanguageCode: 'auto', targetLanguageCode })
+      body: JSON.stringify({ input: state.lastReply, sourceLanguageCode: srcLang, targetLanguageCode })
     });
     const data = await res.json();
-    if (data.ok) {
+    if (res.ok && data.ok) {
       el('translationLabel').textContent = `Translated (${targetLanguageCode})`;
       el('translationText').textContent = data.translation.translatedText;
       el('translationBox').classList.remove('hidden');
+    } else {
+      setStatus(`Translate error: ${data.error || res.status}`);
     }
+  } catch (err) {
+    setStatus(`Translate error: ${err.message}`);
   } finally {
     el('translateBtn').disabled = false;
   }
@@ -960,7 +1002,7 @@ el('translateBtn').addEventListener('click', async () => {
 
 // Simple mic recorder reusable for Dashboard + Buddy
 let activeRecorder = null;
-function attachMic(btn, onTranscript, onStatus) {
+function attachMic(btn, onTranscript, onStatus, endpoint = '/api/voice-log') {
   btn.addEventListener('click', async () => {
     if (activeRecorder) {
       activeRecorder.stop();
@@ -988,7 +1030,7 @@ function attachMic(btn, onTranscript, onStatus) {
         onStatus?.('Transcribing voice…');
         try {
           const audioBase64 = await blobToBase64(new Blob(chunks, { type: rec.mimeType || 'audio/webm' }));
-          const res = await fetch('/api/voice-log', {
+          const res = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ audioBase64, mimeType: rec.mimeType || 'audio/webm', languageCode: state.currentLanguage })
@@ -1005,6 +1047,9 @@ function attachMic(btn, onTranscript, onStatus) {
       };
       rec.start();
     } catch (err) {
+      activeRecorder = null;
+      btn.classList.remove('mic-recording');
+      btn.setAttribute('aria-pressed', 'false');
       onStatus?.(`Mic blocked: ${err.message}`);
     }
   });
@@ -1016,10 +1061,11 @@ attachMic(
     el('logInput').value = transcript;
     renderCoach(data.coach);
     renderReadiness(data.readiness);
-    saveLog({ text: transcript, languageCode: state.currentLanguage, recommendation: data.readiness?.recommendation, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+    saveLog({ date: getTodayKey(), text: transcript, languageCode: state.currentLanguage, recommendation: data.readiness?.recommendation, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
     setStatus('Voice log analyzed!');
   },
-  setStatus
+  setStatus,
+  '/api/voice-log'
 );
 
 // ========== REST TIMER ==========
@@ -1244,6 +1290,7 @@ function resetSetCounters() {
 }
 
 function stopCameraOrSim(keepOverlayHidden = false) {
+  state.poseStartToken += 1;
   state.poseRunning = false;
   state.simRunning = false;
   cancelAnimationFrame(state.rafId);
@@ -1263,13 +1310,19 @@ function stopCameraOrSim(keepOverlayHidden = false) {
 el('startCamBtn').addEventListener('click', async () => {
   setStageMode('camera');
   stopCameraOrSim();
+  const myToken = state.poseStartToken;
   el('camStatus').textContent = 'Requesting camera & loading MediaPipe Pose tracker…';
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 } });
+    if (myToken !== state.poseStartToken) {
+      stream.getTracks().forEach((t) => t.stop());
+      return;
+    }
     state.poseStream = stream;
     const video = el('poseVideo');
     video.srcObject = stream;
     await video.play();
+    if (myToken !== state.poseStartToken) return;
     el('poseOverlayHint').classList.add('hidden');
     el('startCamBtn').classList.add('hidden');
     el('stopCamBtn').classList.remove('hidden');
@@ -1277,6 +1330,7 @@ el('startCamBtn').addEventListener('click', async () => {
     if (!state.poseLandmarker) {
       state.poseLandmarker = await loadMediaPipePose();
     }
+    if (myToken !== state.poseStartToken) return;
 
     state.poseRunning = true;
     resetSetCounters();
@@ -1409,7 +1463,7 @@ el('finishSetBtn').addEventListener('click', async () => {
 
     renderAnalytics();
     renderProfileDashboard();
-    el('camStatus').textContent = 'Set analyzed! Read or listen to your Hinglish feedback on the right.';
+    el('camStatus').textContent = 'Set analyzed! Read or listen to your Hinglish feedback below.';
   } catch (err) {
     el('camStatus').textContent = `Error: ${err.message}`;
   } finally {
@@ -1502,24 +1556,21 @@ async function sendBuddyMessage(message) {
   el('buddyInput').value = '';
   el('buddySendBtn').disabled = true;
   el('buddyTyping')?.classList.remove('hidden');
-  const moodPrefix = state.coachMood === 'hype'
-    ? '[Tone: Ultra hype energetic gym bro] '
-    : state.coachMood === 'calm'
-      ? '[Tone: Calm reassuring recovery coach] '
-      : '';
   try {
     const res = await fetch('/api/buddy', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        message: moodPrefix + message,
+        message,
+        mood: state.coachMood || 'strict',
         profile: state.profile || {},
         exerciseContext: state.selectedExercise,
         history: state.buddyHistory
       })
     });
     const data = await res.json();
-    if (data.ok && data.buddy?.reply) {
+    if (!res.ok || !data.ok) throw new Error(data.error || 'Coach unavailable right now.');
+    if (data.buddy?.reply) {
       appendBuddyBubble('buddy', data.buddy.reply);
       state.buddyHistory.push({ role: 'user', content: message }, { role: 'assistant', content: data.buddy.reply });
       state.buddyHistory = state.buddyHistory.slice(-8);
@@ -1527,6 +1578,8 @@ async function sendBuddyMessage(message) {
         speakText(data.buddy.reply, el('buddyAudio'));
       }
     }
+  } catch (err) {
+    appendBuddyBubble('buddy', `Network issue (${err.message}). Ek second ruk aur dobara try kar!`);
   } finally {
     el('buddyTyping')?.classList.add('hidden');
     el('buddySendBtn').disabled = false;
@@ -1545,7 +1598,8 @@ document.querySelectorAll('.buddy-chip').forEach((c) => {
 attachMic(
   el('buddyMicBtn'),
   (transcript) => sendBuddyMessage(transcript),
-  (msg) => { el('buddyInput').placeholder = msg; }
+  (msg) => { el('buddyInput').placeholder = msg; },
+  '/api/transcribe'
 );
 
 // ========== MUSIC & SPOTIFY ==========
@@ -1730,7 +1784,8 @@ function renderAnalytics(range = currentAnalyticsRange) {
   baseCar[baseCar.length - 1] += Math.round(totalRunKm * 55);
 
   const avgBurn = Math.round(baseAct.reduce((a, b) => a + b, 0) / baseAct.length);
-  el('trendStat').textContent = `${avgBurn} kcal avg`;
+  const isSample = runs.length === 0 && logs.length === 0;
+  el('trendStat').textContent = isSample ? `${avgBurn} kcal (sample)` : `${avgBurn} kcal avg`;
 
   const maxY = Math.max(...baseAct, ...baseCar, 100) * 1.16;
   const W = 420, H = 170, padL = 16, padR = 16, padT = 16, padB = 28;
@@ -1943,7 +1998,18 @@ function renderRuns(runs) {
   for (const r of runs.slice(0, 12)) {
     const li = document.createElement('li');
     li.className = 'session-item';
-    li.innerHTML = `<div class="session-meta"><span>${r.date} · ${r.feel || 'Run'}</span><span>${r.pace || '—'} min/km</span></div><div><strong>${Number(r.km).toFixed(2)} km</strong> in ${r.minutes} min</div>`;
+    const meta = document.createElement('div');
+    meta.className = 'session-meta';
+    const left = document.createElement('span');
+    left.textContent = `${r.date || ''} · ${r.feel || 'Run'}`;
+    const right = document.createElement('span');
+    right.textContent = `${r.pace || '—'} min/km`;
+    meta.append(left, right);
+    const body = document.createElement('div');
+    const strong = document.createElement('strong');
+    strong.textContent = `${Number(r.km).toFixed(2)} km`;
+    body.append(strong, document.createTextNode(` in ${r.minutes ?? r.mins ?? '—'} min`));
+    li.append(meta, body);
     ul.appendChild(li);
   }
 }
@@ -2032,10 +2098,12 @@ function renderRunRoute(coords, totalKm = 5.0, title = 'Sample 5K City Loop') {
     splitsEl.textContent = '';
     const count = Math.min(6, Math.max(1, Math.round(totalKm || 5)));
     for (let k = 1; k <= count; k += 1) {
-      const pace = (5.4 + Math.sin(k * 1.4) * 0.4).toFixed(2).replace('.', ':');
+      const dec = 5.4 + Math.sin(k * 1.4) * 0.4;
+      const mins = Math.floor(dec);
+      const secs = String(Math.min(59, Math.round((dec - mins) * 60))).padStart(2, '0');
       const chip = document.createElement('span');
       chip.className = 'split-chip';
-      chip.textContent = `K${k} · ${pace}`;
+      chip.textContent = `K${k} · ${mins}:${secs}`;
       splitsEl.appendChild(chip);
     }
   }
@@ -2212,7 +2280,7 @@ function computeMuscleStats(prs, logs, runs) {
     counts.triceps = 3;
   }
   if (thisWeekSet.size === 0) ['chest', 'shoulders', 'biceps'].forEach((m) => thisWeekSet.add(m));
-  if (lastWeekSet.size === 0) ['quads', 'lats', 'abs'].forEach((m) => lastWeekSet.add(m));
+  const hasRealLastWeek = lastWeekSet.size > 0;
 
   const tierColors = {};
   const tierCounts = { gold: 0, bronze: 0, wood: 0 };
@@ -2236,7 +2304,8 @@ function computeMuscleStats(prs, logs, runs) {
     rank,
     score,
     thisWeekMuscles: Array.from(thisWeekSet),
-    lastWeekMuscles: Array.from(lastWeekSet)
+    lastWeekMuscles: Array.from(lastWeekSet),
+    hasRealLastWeek
   };
 }
 
@@ -2307,10 +2376,12 @@ function renderProfileDashboard() {
   activeList.forEach((m) => { trainedColors[m] = activeColor; });
   if (el('trainedBodySvg')) el('trainedBodySvg').innerHTML = buildAnatomySvg(trainedColors);
   if (el('trainedMuscleChips')) {
-    el('trainedMuscleChips').innerHTML = activeList
-      .slice(0, 5)
-      .map((m) => `<span class="rank-pill"><i style="background:${activeColor}"></i>${MUSCLE_LABELS[m] || m}</span>`)
-      .join('');
+    el('trainedMuscleChips').innerHTML = activeList.length
+      ? activeList
+          .slice(0, 5)
+          .map((m) => `<span class="rank-pill"><i style="background:${activeColor}"></i>${MUSCLE_LABELS[m] || m}</span>`)
+          .join('')
+      : '<span class="rank-pill">No activity last week yet</span>';
   }
 
   // Best Runs Ranked List
@@ -2347,7 +2418,7 @@ function renderProfileDashboard() {
         const t = document.createElement('strong');
         t.textContent = `${Number(r.km || 0).toFixed(2)} km Run`;
         const sub = document.createElement('small');
-        sub.textContent = `${r.mins || '—'} min · ${r.date || 'Recent'}`;
+        sub.textContent = `${r.minutes ?? r.mins ?? '—'} min · ${r.date || 'Recent'}`;
         meta.append(t, sub);
         left.append(medal, meta);
 
@@ -2491,6 +2562,7 @@ function updateLiveRunReadout() {
 }
 
 el('startRunBtn')?.addEventListener('click', () => {
+  clearInterval(runTimerId);
   runDistKm = 0;
   runCoords = [];
   runLastPos = null;
@@ -2500,8 +2572,8 @@ el('startRunBtn')?.addEventListener('click', () => {
   el('runGpsStatus').textContent = 'Tracking…';
 
   runTimerId = setInterval(() => {
-    // gentle treadmill estimate if no GPS deltas arrive
-    if (!runWatchId) runDistKm += 0.0024;
+    // gentle treadmill estimate only when no active GPS watcher
+    if (runWatchId === null) runDistKm += 0.0024;
     updateLiveRunReadout();
   }, 1000);
 
@@ -2536,10 +2608,12 @@ el('stopRunBtn')?.addEventListener('click', () => {
   const mins = Math.max(1, (Date.now() - runStartMs) / 60000);
   if (runDistKm >= 0.05) {
     saveRunEntry(runDistKm, mins, 'Live GPS Run', runCoords);
+    el('runGpsStatus').textContent = 'Saved!';
+  } else {
+    el('runGpsStatus').textContent = 'Too short (<50m) — not saved';
   }
   el('startRunBtn').classList.remove('hidden');
   el('stopRunBtn').classList.add('hidden');
-  el('runGpsStatus').textContent = 'Saved!';
 });
 
 document.querySelectorAll('[data-quick-mode]').forEach((btn) => {

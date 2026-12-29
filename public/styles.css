@@ -100,10 +100,12 @@ body {
 .lang-globe { color: var(--crimson-bright); flex-shrink: 0; pointer-events: none; }
 .lang-chevron { color: var(--muted); flex-shrink: 0; pointer-events: none; margin-left: 0.1rem; }
 .lang-select {
-  appearance: none; -webkit-appearance: none; border: 0; background: transparent;
+  appearance: none; -webkit-appearance: none; -moz-appearance: none; background-image: none;
+  border: 0; background: transparent;
   color: var(--ink); font: inherit; font-size: 0.8rem; font-weight: 600;
   padding: 0 0.35rem 0 0.42rem; cursor: pointer; height: 100%; outline: none;
 }
+.lang-select::-ms-expand { display: none; }
 
 .user-pill {
   display: inline-flex; align-items: center; gap: 0.5rem; height: 40px;
@@ -408,7 +410,8 @@ textarea:focus-visible, input:focus-visible, select:focus-visible, button:focus-
 .legend-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; font-weight: 600; color: var(--ink); }
 .legend-row strong { font-family: var(--font-mono); font-size: 0.82rem; color: var(--crimson-bright); }
 .weight-log-row { display: flex; gap: 0.5rem; align-items: center; }
-.weight-log-row input { padding: 0.5rem 0.9rem; font-size: 0.82rem; border-radius: 999px; }
+.weight-log-row input { padding: 0.5rem 0.9rem; font-size: 0.82rem; border-radius: 999px; min-width: 0; flex: 1; }
+.weight-log-row button { white-space: nowrap; flex-shrink: 0; }
 
 /* ========== FORM CHECK (3D MANNEQUIN VIEWPORT) ========== */
 .exercise-strip { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.5rem; }
@@ -815,4 +818,8 @@ textarea:focus-visible, input:focus-visible, select:focus-visible, button:focus-
   .flashcard-grid { grid-template-columns: 1fr; }
   .ait-avatar-wrap { width: 66px; height: 66px; }
   .ait-svg { width: 64px; height: 64px; }
+}
+@media (max-width: 520px) {
+  .section-head .segmented { width: 100%; max-width: 100%; }
+  .section-head .seg-btn { font-size: 0.72rem; padding: 0.38rem 0.56rem; white-space: normal; text-align: center; }
 }

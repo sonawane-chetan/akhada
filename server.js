@@ -25,14 +25,18 @@ function loadEnvFile() {
   if (!fs.existsSync(envPath)) return;
   const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
   for (const rawLine of lines) {
-    const line = rawLine.trim();
+    let line = rawLine.trim();
     if (!line || line.startsWith('#')) continue;
+    if (line.startsWith('export ')) line = line.slice(7).trim();
     const eqIndex = line.indexOf('=');
     if (eqIndex <= 0) continue;
     const key = line.slice(0, eqIndex).trim();
     let value = line.slice(eqIndex + 1).trim();
     if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
       value = value.slice(1, -1);
+    } else {
+      const hashIdx = value.indexOf(' #');
+      if (hashIdx >= 0) value = value.slice(0, hashIdx).trim();
     }
     if (process.env[key] === undefined) {
       process.env[key] = value;
@@ -52,40 +56,103 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon'
 };
 
-const MAX_BODY_BYTES = 12 * 1024 * 1024; // 12 MB for base64 audio clips
+const MAX_TEXT_BODY_BYTES = 128 * 1024; // 128 KB for JSON text routes
+const MAX_AUDIO_BODY_BYTES = 12 * 1024 * 1024; // 12 MB only for audio routes
+const RATE_LIMIT_MAX = 60; // requests per minute per IP on POST /api/*
+const RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const ALLOWED_SPEAKERS = new Set([
+  ...BULBUL_V4_COACH_VOICES.map((v) => v.id),
+  ...BULBUL_V3_SPEAKERS.map((v) => v.id)
+]);
+const ALLOWED_ORIGINS = new Set([
+  'https://akhada.code-host.online'
+]);
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type'
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'X-Frame-Options': 'SAMEORIGIN'
 };
 
-function sendJson(res, statusCode, payload) {
+const ipRateBuckets = new Map();
+
+function checkRateLimit(ip) {
+  const now = Date.now();
+  const entry = ipRateBuckets.get(ip) || [];
+  const fresh = entry.filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
+  if (fresh.length >= RATE_LIMIT_MAX) {
+    ipRateBuckets.set(ip, fresh);
+    return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((RATE_LIMIT_WINDOW_MS - (now - fresh[0])) / 1000)) };
+  }
+  fresh.push(now);
+  ipRateBuckets.set(ip, fresh);
+  // Periodic light cleanup so map stays bounded
+  if (ipRateBuckets.size > 500) {
+    for (const [k, times] of ipRateBuckets.entries()) {
+      if (!times.length || now - times[times.length - 1] > RATE_LIMIT_WINDOW_MS) ipRateBuckets.delete(k);
+    }
+  }
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+function getCorsHeaders(req) {
+  const origin = req.headers.origin;
+  const host = req.headers.host || '';
+  const headers = {
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Vary': 'Origin'
+  };
+  if (!origin) return headers;
+  try {
+    const u = new URL(origin);
+    const isLocal = u.hostname === 'localhost' || u.hostname === '127.0.0.1';
+    const isSameHost = u.host === host;
+    if (ALLOWED_ORIGINS.has(origin) || isLocal || isSameHost) {
+      headers['Access-Control-Allow-Origin'] = origin;
+    }
+  } catch {
+    // ignore malformed Origin header
+  }
+  return headers;
+}
+
+function sendJson(req, res, statusCode, payload, extraHeaders = {}) {
+  if (res.headersSent || res.writableEnded) return;
   const body = JSON.stringify(payload);
   res.writeHead(statusCode, {
-    ...CORS_HEADERS,
+    ...SECURITY_HEADERS,
+    ...getCorsHeaders(req),
+    ...extraHeaders,
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store'
   });
   res.end(body);
 }
 
-function readJsonBody(req) {
+function readJsonBody(req, maxBytes = MAX_TEXT_BODY_BYTES) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let totalBytes = 0;
+    let tooLarge = false;
 
     req.on('data', (chunk) => {
+      if (tooLarge) return;
       totalBytes += chunk.length;
-      if (totalBytes > MAX_BODY_BYTES) {
-        reject(new Error('Request payload too large.'));
-        req.destroy();
+      if (totalBytes > maxBytes) {
+        tooLarge = true;
+        chunks.length = 0;
+        const err = new Error('Request payload too large.');
+        err.statusCode = 413;
+        req.resume(); // drain cleanly so HTTP 413 JSON response can be sent
+        reject(err);
         return;
       }
       chunks.push(chunk);
     });
 
     req.on('end', () => {
+      if (tooLarge) return;
       if (chunks.length === 0) {
         resolve({});
         return;
@@ -93,7 +160,9 @@ function readJsonBody(req) {
       try {
         resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
       } catch {
-        reject(new Error('Invalid JSON request body.'));
+        const err = new Error('Invalid JSON request body.');
+        err.statusCode = 400;
+        reject(err);
       }
     });
 
@@ -101,209 +170,288 @@ function readJsonBody(req) {
   });
 }
 
-function serveStaticFile(reqPath, res) {
+function serveStaticFile(req, reqPath, res) {
   const normalized = reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, '');
   const resolved = path.resolve(PUBLIC_DIR, normalized);
 
   if (!resolved.startsWith(PUBLIC_DIR + path.sep) && resolved !== path.join(PUBLIC_DIR, 'index.html')) {
-    sendJson(res, 403, { ok: false, error: 'Forbidden' });
+    sendJson(req, res, 403, { ok: false, error: 'Forbidden' });
     return;
   }
 
   fs.stat(resolved, (err, stats) => {
     if (err || !stats.isFile()) {
-      sendJson(res, 404, { ok: false, error: 'Not found' });
+      sendJson(req, res, 404, { ok: false, error: 'Not found' });
       return;
     }
     const ext = path.extname(resolved).toLowerCase();
     res.writeHead(200, {
+      ...SECURITY_HEADERS,
       'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
       'Cache-Control': ['.html', '.css', '.js'].includes(ext) ? 'no-cache, must-revalidate' : 'public, max-age=3600'
     });
-    fs.createReadStream(resolved).pipe(res);
+    const stream = fs.createReadStream(resolved);
+    stream.on('error', (streamErr) => {
+      console.error('[Akhada static stream error]', streamErr.message);
+      if (!res.headersSent) {
+        sendJson(req, res, 500, { ok: false, error: 'Failed to read file' });
+      } else {
+        res.destroy(streamErr);
+      }
+    });
+    stream.pipe(res);
   });
+}
+
+function getClientIp(req) {
+  const fwd = req.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.trim()) return fwd.split(',')[0].trim();
+  return req.socket?.remoteAddress || 'unknown';
 }
 
 export function createAppServer() {
   return http.createServer(async (req, res) => {
-  const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
-  const { pathname } = url;
-
-  if (req.method === 'OPTIONS') {
-    res.writeHead(204, CORS_HEADERS);
-    return res.end();
-  }
-
-  try {
-    if (req.method === 'GET' && pathname === '/api/health') {
-      return sendJson(res, 200, {
-        ok: true,
-        app: 'Akhada',
-        track: 'Resolution 02 — Hit the Gym',
-        mode: isLiveMode() ? 'live' : 'demo',
-        sarvamProducts: SARVAM_PRODUCTS,
-        indianLanguagesCount: INDIAN_LANGUAGES.length,
-        timestamp: new Date().toISOString()
-      });
-    }
-
-    if (req.method === 'GET' && pathname === '/api/languages') {
-      return sendJson(res, 200, {
-        ok: true,
-        indianLanguagesCount: INDIAN_LANGUAGES.length,
-        languages: SUPPORTED_LANGUAGES
-      });
-    }
-
-    if (req.method === 'GET' && pathname === '/api/voices') {
-      return sendJson(res, 200, {
-        ok: true,
-        defaultModel: 'bulbul:v4-flash',
-        defaultSpeaker: 'ashwin_en_sports_energetic',
-        coachVoices: BULBUL_V4_COACH_VOICES,
-        classicVoices: BULBUL_V3_SPEAKERS,
-        speakers: BULBUL_V3_SPEAKERS
-      });
-    }
-
-    if (req.method === 'GET' && pathname === '/voices') {
-      return serveStaticFile('/voices.html', res);
-    }
-
-    if (req.method === 'POST' && pathname === '/api/coach') {
-      const body = await readJsonBody(req);
-      const message = String(body.message || '').trim();
-      if (!message) {
-        return sendJson(res, 400, { ok: false, error: 'Please enter a workout or meal log.' });
+    try {
+      let url;
+      try {
+        const safeHost = String(req.headers.host || 'localhost').replace(/[^\w.\-:[\]]/g, '') || 'localhost';
+        url = new URL(req.url || '/', `http://${safeHost}`);
+      } catch {
+        return sendJson(req, res, 400, { ok: false, error: 'Malformed request URL or Host header.' });
       }
-      const languageCode = String(body.languageCode || 'hi-IN');
-      const [coach, readiness] = await Promise.all([
-        coachWithSarvam105B({ message, languageCode, history: body.history }),
-        evaluateReadinessWithPrism({ state: message })
-      ]);
-      return sendJson(res, 200, { ok: true, coach, readiness });
-    }
+      const { pathname } = url;
 
-    if (req.method === 'POST' && pathname === '/api/readiness') {
-      const body = await readJsonBody(req);
-      const state = String(body.state || '').trim();
-      if (!state) {
-        return sendJson(res, 400, { ok: false, error: 'Please provide a workout/recovery state.' });
-      }
-      const readiness = await evaluateReadinessWithPrism({ state });
-      return sendJson(res, 200, { ok: true, readiness });
-    }
-
-    if (req.method === 'POST' && pathname === '/api/voice-log') {
-      const body = await readJsonBody(req);
-      const audioBase64 = String(body.audioBase64 || '').trim();
-      const mimeType = String(body.mimeType || 'audio/webm');
-      const languageCode = String(body.languageCode || 'hi-IN');
-
-      if (!audioBase64) {
-        return sendJson(res, 400, { ok: false, error: 'No audio data provided.' });
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204, { ...SECURITY_HEADERS, ...getCorsHeaders(req) });
+        return res.end();
       }
 
-      const audioBuffer = Buffer.from(audioBase64, 'base64');
-      const ext = mimeType.includes('wav') ? 'wav' : mimeType.includes('mp4') ? 'm4a' : 'webm';
-      const stt = await transcribeWithSaaras({
-        audioBuffer,
-        mimeType,
-        filename: `akhada-log.${ext}`,
-        languageCode
-      });
-
-      const transcriptText = (stt.transcript || '').trim();
-      if (!transcriptText) {
-        return sendJson(res, 200, { ok: true, stt, coach: null, readiness: null });
+      if (req.method === 'POST' && pathname.startsWith('/api/')) {
+        const limit = checkRateLimit(getClientIp(req));
+        if (!limit.allowed) {
+          return sendJson(
+            req,
+            res,
+            429,
+            { ok: false, error: 'Too many requests. Please slow down and try again shortly.' },
+            { 'Retry-After': String(limit.retryAfterSec) }
+          );
+        }
       }
 
-      const [coach, readiness] = await Promise.all([
-        coachWithSarvam105B({ message: transcriptText, languageCode }),
-        evaluateReadinessWithPrism({ state: transcriptText })
-      ]);
-      return sendJson(res, 200, { ok: true, stt, coach, readiness });
-    }
-
-    if (req.method === 'POST' && pathname === '/api/speak') {
-      const body = await readJsonBody(req);
-      const text = String(body.text || '').trim();
-      if (!text) {
-        return sendJson(res, 400, { ok: false, error: 'Text is required for speech synthesis.' });
+      if (req.method === 'GET' && pathname === '/api/health') {
+        return sendJson(req, res, 200, {
+          ok: true,
+          app: 'Akhada',
+          track: 'Resolution 02 — Hit the Gym',
+          mode: isLiveMode() ? 'live' : 'demo',
+          sarvamProducts: SARVAM_PRODUCTS,
+          indianLanguagesCount: INDIAN_LANGUAGES.length,
+          timestamp: new Date().toISOString()
+        });
       }
-      const speech = await speakWithBulbul({
-        text,
-        languageCode: String(body.languageCode || 'hi-IN'),
-        speaker: body.speaker ? String(body.speaker) : undefined,
-        model: body.model ? String(body.model) : undefined,
-        pace: body.pace !== undefined ? Number(body.pace) : 1.0,
-        temperature: body.temperature !== undefined ? Number(body.temperature) : undefined
-      });
-      return sendJson(res, 200, { ok: true, speech });
-    }
 
-    if (req.method === 'POST' && pathname === '/api/plan') {
-      const body = await readJsonBody(req);
-      const profile = body.profile || {};
-      const languageCode = String(body.languageCode || profile.languageCode || 'hi-IN');
-      const plan = await generatePersonalizedPlan({ profile, languageCode });
-      return sendJson(res, 200, { ok: true, plan });
-    }
-
-    if (req.method === 'POST' && pathname === '/api/form-analyze') {
-      const body = await readJsonBody(req);
-      const exercise = String(body.exercise || 'Squats').trim();
-      const result = await analyzeFormSetWithSarvam({
-        exercise,
-        workoutMode: String(body.workoutMode || 'gym'),
-        reps: Number(body.reps) || 0,
-        durationSec: Number(body.durationSec) || 0,
-        mistakes: Array.isArray(body.mistakes) ? body.mistakes : [],
-        jointSnapshot: body.jointSnapshot || {},
-        languageCode: String(body.languageCode || 'hi-IN')
-      });
-      return sendJson(res, 200, { ok: true, result });
-    }
-
-    if (req.method === 'POST' && pathname === '/api/buddy') {
-      const body = await readJsonBody(req);
-      const message = String(body.message || '').trim();
-      if (!message) {
-        return sendJson(res, 400, { ok: false, error: 'Say something to your Akhada Buddy!' });
+      if (req.method === 'GET' && pathname === '/api/languages') {
+        return sendJson(req, res, 200, {
+          ok: true,
+          indianLanguagesCount: INDIAN_LANGUAGES.length,
+          languages: SUPPORTED_LANGUAGES
+        });
       }
-      const buddy = await buddyChatHinglish({
-        message,
-        profile: body.profile || {},
-        exerciseContext: String(body.exerciseContext || ''),
-        history: body.history
-      });
-      return sendJson(res, 200, { ok: true, buddy });
-    }
 
-    if (req.method === 'POST' && pathname === '/api/translate') {
-      const body = await readJsonBody(req);
-      const input = String(body.input || '').trim();
-      if (!input) {
-        return sendJson(res, 400, { ok: false, error: 'Input text is required for translation.' });
+      if (req.method === 'GET' && pathname === '/api/voices') {
+        return sendJson(req, res, 200, {
+          ok: true,
+          defaultModel: 'bulbul:v4-flash',
+          defaultSpeaker: 'ashwin_en_sports_energetic',
+          coachVoices: BULBUL_V4_COACH_VOICES,
+          classicVoices: BULBUL_V3_SPEAKERS,
+          speakers: BULBUL_V3_SPEAKERS
+        });
       }
-      const translation = await translateWithMayura({
-        input,
-        sourceLanguageCode: String(body.sourceLanguageCode || 'auto'),
-        targetLanguageCode: String(body.targetLanguageCode || 'en-IN')
-      });
-      return sendJson(res, 200, { ok: true, translation });
-    }
 
-    if (req.method === 'GET' && !pathname.startsWith('/api/')) {
-      return serveStaticFile(pathname, res);
-    }
+      if (req.method === 'GET' && pathname === '/voices') {
+        return serveStaticFile(req, '/voices.html', res);
+      }
 
-    return sendJson(res, 404, { ok: false, error: 'Route not found' });
-  } catch (err) {
-    console.error('[Akhada server error]', err);
-    const statusCode = err.message === 'Invalid JSON request body.' ? 400 : 500;
-    return sendJson(res, statusCode, { ok: false, error: err.message || 'Internal server error' });
-  }
+      if (req.method === 'POST' && pathname === '/api/coach') {
+        const body = await readJsonBody(req, MAX_TEXT_BODY_BYTES);
+        const message = String(body.message || '').trim().slice(0, 1500);
+        if (!message) {
+          return sendJson(req, res, 400, { ok: false, error: 'Please enter a workout or meal log.' });
+        }
+        const languageCode = String(body.languageCode || 'hi-IN');
+        const [coachRes, readyRes] = await Promise.allSettled([
+          coachWithSarvam105B({ message, languageCode, history: body.history }),
+          evaluateReadinessWithPrism({ state: message })
+        ]);
+        if (coachRes.status === 'rejected' && readyRes.status === 'rejected') {
+          throw coachRes.reason;
+        }
+        return sendJson(req, res, 200, {
+          ok: true,
+          coach: coachRes.status === 'fulfilled' ? coachRes.value : null,
+          readiness: readyRes.status === 'fulfilled' ? readyRes.value : null
+        });
+      }
+
+      if (req.method === 'POST' && pathname === '/api/readiness') {
+        const body = await readJsonBody(req, MAX_TEXT_BODY_BYTES);
+        const state = String(body.state || '').trim().slice(0, 1500);
+        if (!state) {
+          return sendJson(req, res, 400, { ok: false, error: 'Please provide a workout/recovery state.' });
+        }
+        const readiness = await evaluateReadinessWithPrism({ state });
+        return sendJson(req, res, 200, { ok: true, readiness });
+      }
+
+      if (req.method === 'POST' && pathname === '/api/transcribe') {
+        const body = await readJsonBody(req, MAX_AUDIO_BODY_BYTES);
+        const audioBase64 = String(body.audioBase64 || '').trim();
+        const mimeType = String(body.mimeType || 'audio/webm').slice(0, 64);
+        const languageCode = String(body.languageCode || 'hi-IN');
+
+        if (!audioBase64) {
+          return sendJson(req, res, 400, { ok: false, error: 'No audio data provided.' });
+        }
+        const audioBuffer = Buffer.from(audioBase64, 'base64');
+        const ext = mimeType.includes('wav') ? 'wav' : mimeType.includes('mp4') ? 'm4a' : 'webm';
+        const stt = await transcribeWithSaaras({
+          audioBuffer,
+          mimeType,
+          filename: `akhada-msg.${ext}`,
+          languageCode
+        });
+        return sendJson(req, res, 200, { ok: true, stt });
+      }
+
+      if (req.method === 'POST' && pathname === '/api/voice-log') {
+        const body = await readJsonBody(req, MAX_AUDIO_BODY_BYTES);
+        const audioBase64 = String(body.audioBase64 || '').trim();
+        const mimeType = String(body.mimeType || 'audio/webm').slice(0, 64);
+        const languageCode = String(body.languageCode || 'hi-IN');
+
+        if (!audioBase64) {
+          return sendJson(req, res, 400, { ok: false, error: 'No audio data provided.' });
+        }
+
+        const audioBuffer = Buffer.from(audioBase64, 'base64');
+        const ext = mimeType.includes('wav') ? 'wav' : mimeType.includes('mp4') ? 'm4a' : 'webm';
+        const stt = await transcribeWithSaaras({
+          audioBuffer,
+          mimeType,
+          filename: `akhada-log.${ext}`,
+          languageCode
+        });
+
+        const transcriptText = (stt.transcript || '').trim().slice(0, 1500);
+        if (!transcriptText) {
+          return sendJson(req, res, 200, { ok: true, stt, coach: null, readiness: null });
+        }
+
+        const [coachRes, readyRes] = await Promise.allSettled([
+          coachWithSarvam105B({ message: transcriptText, languageCode }),
+          evaluateReadinessWithPrism({ state: transcriptText })
+        ]);
+        if (coachRes.status === 'rejected' && readyRes.status === 'rejected') {
+          throw coachRes.reason;
+        }
+        return sendJson(req, res, 200, {
+          ok: true,
+          stt,
+          coach: coachRes.status === 'fulfilled' ? coachRes.value : null,
+          readiness: readyRes.status === 'fulfilled' ? readyRes.value : null
+        });
+      }
+
+      if (req.method === 'POST' && pathname === '/api/speak') {
+        const body = await readJsonBody(req, MAX_TEXT_BODY_BYTES);
+        const text = String(body.text || '').trim().slice(0, 2000);
+        if (!text) {
+          return sendJson(req, res, 400, { ok: false, error: 'Text is required for speech synthesis.' });
+        }
+        const rawSpeaker = body.speaker ? String(body.speaker) : undefined;
+        const safeSpeaker = rawSpeaker && ALLOWED_SPEAKERS.has(rawSpeaker) ? rawSpeaker : 'ashwin_en_sports_energetic';
+        const safeModel = body.model === 'bulbul:v3' || body.model === 'bulbul:v4-flash' ? body.model : undefined;
+        const speech = await speakWithBulbul({
+          text,
+          languageCode: String(body.languageCode || 'hi-IN'),
+          speaker: safeSpeaker,
+          model: safeModel,
+          pace: body.pace !== undefined ? Number(body.pace) : 0.98,
+          temperature: body.temperature !== undefined ? Number(body.temperature) : undefined
+        });
+        return sendJson(req, res, 200, { ok: true, speech });
+      }
+
+      if (req.method === 'POST' && pathname === '/api/plan') {
+        const body = await readJsonBody(req, MAX_TEXT_BODY_BYTES);
+        const profile = body.profile && typeof body.profile === 'object' ? body.profile : {};
+        const languageCode = String(body.languageCode || profile.languageCode || 'hi-IN');
+        const plan = await generatePersonalizedPlan({ profile, languageCode });
+        return sendJson(req, res, 200, { ok: true, plan });
+      }
+
+      if (req.method === 'POST' && pathname === '/api/form-analyze') {
+        const body = await readJsonBody(req, MAX_TEXT_BODY_BYTES);
+        const exercise = String(body.exercise || 'Squats').trim().slice(0, 80);
+        const result = await analyzeFormSetWithSarvam({
+          exercise,
+          workoutMode: String(body.workoutMode || 'gym').slice(0, 24),
+          reps: Math.min(500, Math.max(0, Number(body.reps) || 0)),
+          durationSec: Math.min(3600, Math.max(0, Number(body.durationSec) || 0)),
+          mistakes: Array.isArray(body.mistakes) ? body.mistakes.slice(0, 12).map((m) => String(m).slice(0, 160)) : [],
+          jointSnapshot: body.jointSnapshot && typeof body.jointSnapshot === 'object' ? body.jointSnapshot : {},
+          languageCode: String(body.languageCode || 'hi-IN')
+        });
+        return sendJson(req, res, 200, { ok: true, result });
+      }
+
+      if (req.method === 'POST' && pathname === '/api/buddy') {
+        const body = await readJsonBody(req, MAX_TEXT_BODY_BYTES);
+        const message = String(body.message || '').trim().slice(0, 1500);
+        if (!message) {
+          return sendJson(req, res, 400, { ok: false, error: 'Say something to your Akhada Buddy!' });
+        }
+        const rawMood = String(body.mood || 'strict').toLowerCase();
+        const mood = ['strict', 'hype', 'calm'].includes(rawMood) ? rawMood : 'strict';
+        const buddy = await buddyChatHinglish({
+          message,
+          mood,
+          profile: body.profile && typeof body.profile === 'object' ? body.profile : {},
+          exerciseContext: String(body.exerciseContext || '').slice(0, 80),
+          history: body.history
+        });
+        return sendJson(req, res, 200, { ok: true, buddy });
+      }
+
+      if (req.method === 'POST' && pathname === '/api/translate') {
+        const body = await readJsonBody(req, MAX_TEXT_BODY_BYTES);
+        const input = String(body.input || '').trim().slice(0, 1000);
+        if (!input) {
+          return sendJson(req, res, 400, { ok: false, error: 'Input text is required for translation.' });
+        }
+        const translation = await translateWithMayura({
+          input,
+          sourceLanguageCode: String(body.sourceLanguageCode || 'auto'),
+          targetLanguageCode: String(body.targetLanguageCode || 'en-IN')
+        });
+        return sendJson(req, res, 200, { ok: true, translation });
+      }
+
+      if (req.method === 'GET' && !pathname.startsWith('/api/')) {
+        return serveStaticFile(req, pathname, res);
+      }
+
+      return sendJson(req, res, 404, { ok: false, error: 'Route not found' });
+    } catch (err) {
+      const statusCode = err?.statusCode === 413 ? 413 : err?.statusCode === 400 ? 400 : 500;
+      if (statusCode === 500) {
+        console.error('[Akhada server error]', err);
+      }
+      const publicMsg = statusCode === 500 ? 'Internal server error. Please try again.' : (err.message || 'Bad request');
+      return sendJson(req, res, statusCode, { ok: false, error: publicMsg });
+    }
   });
 }
 
@@ -311,8 +459,15 @@ const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === __filen
 if (isDirectRun) {
   const PORT = Number(process.env.PORT) || 3000;
   const server = createAppServer();
+  server.requestTimeout = 35000;
   server.listen(PORT, '0.0.0.0', () => {
     const modeLabel = isLiveMode() ? 'LIVE (Sarvam API Key detected)' : 'DEMO (Set SARVAM_API_KEY in .env for live API calls)';
     console.log(`Akhada running at http://localhost:${PORT} — Mode: ${modeLabel}`);
   });
+  const shutdown = () => {
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 4000).unref();
+  };
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
 }

@@ -21,19 +21,18 @@ Built for the **Sarvam Year-End Hackathon (Resolution 02: Hit the Gym)**.
 
 ## What Makes Akhada Different
 
-Most fitness apps are English-only and expect Western diets like chicken and broccoli. **Akhada** is built for everyday Indian gym-goers and beginners on **both PC and Mobile** — warm minimal terracotta UI, floating pill navigation with spring-animated transitions, **10 Indian languages**, and **5 Sarvam AI APIs** powering every workflow under the hood:
+Most fitness apps are English-only and expect Western diets like chicken and broccoli. **Akhada** is built for everyday Indian gym-goers, home athletes, and sports players on **both PC and Mobile** — sleek **matte black & crimson red gym UI**, floating pill navigation with spring-animated transitions, **10 Indian languages**, and **5 Sarvam AI APIs** powering every workflow under the hood:
 
-1. **Amit Bhai — Strict Hinglish Coach with Animated Mascot Face** — No-excuses, tough-love Indian gym ustad (`Saaras` voice input + `Sarvam 105B` sharp Hinglish coaching + `Bulbul v4 Flash` audio playback) featuring a custom stylized SVG mascot face with blinking eyes, pulsing speaking ring, and live mouth animation synced to audio playback.
-2. **Bulbul v4 Flash Voice Studio (`/voices`)** — Expressive **24 kHz WAV** coach voices tuned with `enable_preprocessing: true`, pace & warmth sliders, audio caching, and our **smart English/Hinglish pronunciation router** (`prepareTtsInput` in [`src/sarvam.js`](src/sarvam.js)):
+1. **Amit Bhai — Strict Hinglish Coach with Animated Mascot Face** — Indian gym ustad with selectable **`Strict | Hype | Calm`** modes (`Saaras` voice input via `/api/transcribe` + `Sarvam 105B` complete Hinglish coaching + `Bulbul v4 Flash` audio playback) featuring a custom stylized SVG mascot face with blinking eyes, pulsing speaking ring, and live mouth animation synced to audio playback.
+2. **Bulbul v4 Flash Voice Studio (`/voices`)** — Expressive **24 kHz WAV** coach voices tuned with `enable_preprocessing: true`, pace & warmth sliders, audio caching, matching matte black & crimson red theme, and our **smart English/Hinglish pronunciation router** (`prepareTtsInput` in [`src/sarvam.js`](src/sarvam.js)):
+   - Preserves explicitly selected non-Hindi Indian languages (`ta-IN`, `te-IN`, `kn-IN`, `ml-IN`, `mr-IN`, `bn-IN`, `gu-IN`, `pa-IN`, `od-IN`) even for Romanized text.
    - Pure English text automatically routes to **`en-IN`** (never corrupted by Hindi phonetics).
    - Romanized Hinglish maps Hindi words (`सुन`, `बहाने`, `बंद`, `कर`, `सीधी`, `रख`, `निकाल`, `अभी`, etc.) to Devanagari while preserving English gym terms (`Back`, `core`, `tight`, `clean`, `reps`).
-   - Ambiguous words (`sun`, `band`, `do`, `to`, `me`, `hi`) never falsely trigger Hindi mode on their own.
-3. **Camera Form Check — 22 Gym & Home Exercises** — Live **MediaPipe Pose Landmarker** skeleton overlay with real-time joint coordinates (`x, y`), angles (`°`), active joint callout pill on canvas, per-exercise rep counting (flexion, abduction/overhead, and isometric Plank holds), **Simulate Demo Set** fallback (works with or without a webcam), and post-set **strict Hinglish injury-risk feedback** via **Sarvam 105B + Sarvam Prism + Bulbul v4 Flash**.
-4. **Dashboard & Health Status Essentials** — Sign in, enter DOB / weight / height / goal, and automatically see Age, BMI & healthy weight range, safe max heart rate & cardio zone (`60–80%`), BMR, recommended daily steps, and interactive hydration tracking (`+1 Glass 250ml`).
-5. **Personal Fitness Analytics (`D / W / M`)** — Circular progress rings (Weekly Cardio km, Workouts & Camera Sets, Hydration), smooth dual area burn curves, 7-day rounded distance bars with dashed goal line, activity split donut, and weight trend logger (`+ Log kg`).
-6. **Cardio & GPS Run Tracker** — Live browser GPS (`Haversine` distance) + indoor treadmill timer fallback, personalized daily km target calculated from profile & BMI, manual run logger, pace (`min/km`), calories burned, and history.
-7. **Personalized Fit & Desi Diet Plans** — One-click **4-day Gym or Home workout split** + **4 Indian home-friendly meals** (*dal, roti, poha, besan chilla, paneer bhurji, soya pulao, curd, eggs*), tailored to Veg / Eggetarian / Non-Veg and translatable into 10 Indian languages via **Mayura v1**.
-8. **Workout Music & Spotify** — 4 workout-mood auto-switching Spotify embeds (`Heavy Lift`, `HIIT/Cardio`, `Warm-up`, `Cooldown`), built-in Web Audio BPM beat toggle, **paste/save your own Spotify playlist link**, and `.txt`/`.csv` tracklist upload.
+3. **32-Exercise Form Check + Interactive 3D Sketchfab Models** — Toggle between **3D Model Guide** (interactive animated Sketchfab WebGL models across all **12 Gym, 10 Home & 10 Sports drills** including Cricket, Kabaddi, Football, Wrestling, Basketball & Badminton) and **Live Camera & Pose** (MediaPipe Pose Landmarker with 3D-shaded mannequin, joint angles, raw `(x, y)` drawer, **Simulate Demo Set** fallback, and parallel **Sarvam 105B + Prism** injury analysis).
+4. **Grouped Desi Meal Tracker & Fit/Diet Plans** — Screenshot-inspired dark meal tracker (`Yesterday / Today / Tomorrow`) with colored meal categories (`Breakfast`, `Lunch`, `Dinner`, `Snacks`), inline Desi dish thumbnails, color-coded `P / C / F / fibre` macros, live `− / qty / +` serving steppers, inline `+ Add` drawer with quick Desi presets, and weighted calorie/macro splits generated from your Profile (**Gym / Home / Sports**).
+5. **Cardio, Strava-Style Route Map & Health Essentials** — Live browser GPS (`Haversine` distance) + indoor timer fallback, personalized daily km goal, interactive route trace with elevation profile & accurate `m:ss` km splits, BMI/max HR/BMR health strip, and `+250ml` hydration tracker.
+6. **Athlete Profile — Muscle Rank Heatmap & PRs** — Front + Back anatomical SVG silhouettes showing **Your Level (`Wood → Bronze → Silver → Gold → Crimson`)** and **Trained Areas (`This Week / Last Week`)**, plus ranked **Best Runs** and **Best Sets Done** cards.
+7. **Workout Music & Spotify** — 4 workout-mood 3D flip flashcards (`Heavy Lift`, `HIIT/Cardio`, `Warm-up`, `Cooldown`), built-in Web Audio BPM beat toggle, **paste/save your own Spotify playlist link**, and `.txt`/`.csv` tracklist upload.
 
 ---
 
@@ -41,7 +40,8 @@ Most fitness apps are English-only and expect Western diets like chicken and bro
 
 - **Zero Runtime Dependencies:** Pure Node.js ESM (`http`, `fetch`, `FormData`, `Blob`) with clean separation between `createAppServer()` in [`server.js`](server.js), AI orchestration in [`src/sarvam.js`](src/sarvam.js), language/voice catalogs in [`src/languages.js`](src/languages.js), and biomechanics in [`public/pose.js`](public/pose.js).
 - **Auto English / Hinglish Pronunciation Router:** `naturalizeSpeechText()` + `prepareTtsInput()` expand gym shorthand (`3x10` → `3 sets of 10`, `60kg` → `60 kilo`, `90s` → `90 seconds`) and auto-select `en-IN` vs Devanagari-mapped `hi-IN` for crystal-clear `bulbul:v4-flash` delivery (`ashwin_en_sports_energetic`, `pace: 0.98`, `temperature: 0.65`, `24 kHz`).
-- **22-Exercise Smooth Kinematics Engine:** Cosine-interpolated landmark simulations (`buildSimulatedFrame`, indices `0–28`) and per-exercise joint angle evaluation (`evaluateLandmarks`) with form issue detection for squats, deadlifts, curls, presses, lunges, planks, dips, and more.
+- **32-Exercise Smooth Kinematics Engine:** Cosine-interpolated landmark simulations (`buildSimulatedFrame`, indices `0–28`), 3D-shaded mannequin rendering, per-exercise joint angle evaluation (`evaluateLandmarks`), and verified animated **Sketchfab 3D WebGL model embeds** across Gym (12), Home (10), and Sports (10).
+- **Hardened API Proxy:** Per-IP sliding-window rate limiting (`60 req/min`), split payload limits (`128 KB` JSON text / `12 MB` audio only), allowed-origin CORS, security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`), `AbortSignal.timeout()` with transient retry/backoff, and `Promise.allSettled` fault isolation between Sarvam 105B and Prism.
 - **Calibrated Readiness Scoring:** Parallel **Sarvam Prism** (`/v2/systemone`) calls return structured probability distributions (`push_heavier`, `maintain`, `deload`, `rest_day`) and injury risk flags alongside every coaching and post-set analysis request.
 - **Clean Standalone UI:** Hackathon badges and internal API labels stripped from the user-facing app so athletes get a focused, distraction-free experience while all 5 Sarvam APIs run live behind the scenes.
 
@@ -127,7 +127,8 @@ What is verified:
 | `/api/voices` | `GET` | Curated **Bulbul v4 Flash** coach personas (`23`) + classic `bulbul:v3` (`37`) |
 | `/voices` | `GET` | Interactive **Bulbul v4 Flash Voice Studio** UI |
 | `/api/coach` | `POST` | Runs **Sarvam 105B** + **Sarvam Prism** in parallel for text logs |
-| `/api/voice-log` | `POST` | Chains **Saaras STT → Sarvam 105B → Sarvam Prism** |
+| `/api/transcribe` | `POST` | Lightweight **Saaras v4** STT-only transcription for Amit Bhai voice messages |
+| `/api/voice-log` | `POST` | Chains **Saaras STT → Sarvam 105B → Sarvam Prism** (`Promise.allSettled`) |
 | `/api/form-analyze` | `POST` | Post-set biomechanics & injury-risk analysis (**105B + Prism**) |
 | `/api/plan` | `POST` | Generates 4-day Gym/Home split & Desi Diet Plan (**Sarvam 105B**) |
 | `/api/buddy` | `POST` | Strict **Amit Bhai** Hinglish coaching chat (**Sarvam 105B**) |
@@ -142,3 +143,6 @@ What is verified:
 - **Day 1 (Dec 25):** Core Stage 1 app, 5 Sarvam APIs live, 10 languages, GitHub repo & CodeHost deploy.
 - **Day 2 (Dec 26):** Full warm terracotta UI redesign (PC + Mobile), smooth sliding nav pill, Sign-In & Profile, Fit & Desi Diet Plans, 22-exercise MediaPipe Pose Form Check, Cardio & GPS Run Tracker, Health Status Essentials, Fitness Analytics dashboard, Spotify playlists & demo video.
 - **Day 3 (Dec 27):** Upgraded TTS to **`bulbul:v4-flash`** (24 kHz, 23 expressive coach personas + Voice Studio `/voices`), tuned **Ashwin** strict Hinglish coach with auto English/Hinglish pronunciation routing, introduced **Amit Bhai** with animated SVG mascot face, cleaned distraction-free UI, added **automated test suite (`node --test`) + GitHub Actions CI**, and submitted detailed Sarvam product feedback.
+- **Day 4–5 (Dec 28–29):** Added **Sports Training section** (10 drills + 5-meal Indian athlete diet), redesigned app in **matte black & crimson red gym theme**, integrated **32 interactive 3D Sketchfab exercise models** in Form Check, rebuilt **Desi Diet Tracker** with grouped daily buckets & macro steppers, added **Profile Muscle Rank anatomy heatmap & Best Runs/Sets**, restyled `/voices` to match, ran a 5-judge blind QA panel, and shipped full security/reliability/UX hardening (`rate limiting`, `timeouts/retries`, `/api/transcribe`, complete LLM token budgets, `m:ss` pace math, and clean Sign Out).
+
+> *Note: Screenshots in `docs/` are from the initial Day-2 build; visit the [live app](https://akhada.code-host.online) for the current matte black & crimson red UI.*

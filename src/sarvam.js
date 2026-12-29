@@ -98,13 +98,41 @@ function buildDemoReadiness(state = '') {
   };
 }
 
+const NON_HINDI_INDIC_CODES = new Set([
+  'ta-IN', 'te-IN', 'kn-IN', 'ml-IN', 'mr-IN', 'bn-IN', 'gu-IN', 'pa-IN', 'od-IN'
+]);
+
+async function fetchWithRetry(url, options, { timeoutMs = 20000, retries = 1 } = {}) {
+  let lastErr;
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      const response = await fetch(url, {
+        ...options,
+        signal: AbortSignal.timeout(timeoutMs)
+      });
+      if ((response.status === 429 || response.status >= 500) && attempt < retries) {
+        await new Promise((r) => setTimeout(r, 400));
+        continue;
+      }
+      return response;
+    } catch (err) {
+      lastErr = err;
+      if (attempt < retries) {
+        await new Promise((r) => setTimeout(r, 400));
+        continue;
+      }
+    }
+  }
+  throw lastErr;
+}
+
 function normalizePrismResponse(data, fallbackState) {
   const recQuestion = data?.answers?.recommendation || data?.decisions?.recommendation || data?.recommendation;
   const riskQuestion = data?.answers?.injury_risk || data?.decisions?.injury_risk || data?.injury_risk;
 
   const rawProbs = recQuestion?.probabilities || recQuestion?.scores || null;
   if (!rawProbs || typeof rawProbs !== 'object') {
-    return { ...buildDemoReadiness(fallbackState), mode: 'live-normalized', raw: data };
+    return { ...buildDemoReadiness(fallbackState), mode: 'fallback-heuristic', raw: data };
   }
 
   const probabilities = {
@@ -208,7 +236,7 @@ export async function generatePersonalizedPlan({ profile, languageCode = 'hi-IN'
     isSports ? `This athlete trains for sports: focus the split on explosive power, speed, agility, injury prevention and match conditioning (cricket, football, kabaddi, badminton), and fuel with higher carbs around training.` : ''
   ].filter(Boolean).join('\n');
 
-  const response = await fetch(`${SARVAM_BASE_URL}/v1/chat/completions`, {
+  const response = await fetchWithRetry(`${SARVAM_BASE_URL}/v1/chat/completions`, {
     method: 'POST',
     headers: {
       'api-subscription-key': apiKey,
@@ -216,6 +244,8 @@ export async function generatePersonalizedPlan({ profile, languageCode = 'hi-IN'
     },
     body: JSON.stringify({
       model: 'sarvam-105b',
+      max_tokens: 1400,
+      temperature: 0.4,
       messages: [
         { role: 'system', content: 'You are an expert Indian strength coach and nutritionist. Output valid JSON only.' },
         { role: 'user', content: prompt }
@@ -224,6 +254,7 @@ export async function generatePersonalizedPlan({ profile, languageCode = 'hi-IN'
   });
 
   if (!response.ok) {
+    console.warn(`[Sarvam 105B plan fallback] HTTP ${response.status}`);
     return fallbackPlan;
   }
 
@@ -255,11 +286,8 @@ export async function analyzeFormSetWithSarvam({ exercise, workoutMode, reps, du
   const mistakeList = Array.isArray(mistakes) && mistakes.length > 0 ? mistakes : ['No major form issue detected — clean reps!'];
   const summaryState = `Exercise: ${exercise} (${workoutMode}), Reps: ${reps}, Duration: ${durationSec}s, Mistakes: ${mistakeList.join('; ')}, Angles: ${JSON.stringify(jointSnapshot)}`;
 
-  const [readiness] = await Promise.all([
-    evaluateReadinessWithPrism({ state: summaryState })
-  ]);
-
   if (!apiKey) {
+    const readiness = await evaluateReadinessWithPrism({ state: summaryState });
     const hasMistakes = mistakes.length > 0;
     return {
       mode: 'demo',
@@ -280,34 +308,44 @@ export async function analyzeFormSetWithSarvam({ exercise, workoutMode, reps, du
     `Stats: ${reps} reps in ${durationSec}s.`,
     `Measured joint angles snapshot: ${JSON.stringify(jointSnapshot)}`,
     `Detected form issues: ${mistakeList.join('; ')}`,
-    `Give a crisp 3-part tough-love critique in Hinglish (max 5 short sentences total, zero sugarcoating, never abusive):`,
+    `Give a crisp 3-part tough-love critique in Hinglish (3-4 complete short sentences, zero sugarcoating, never abusive):`,
     `1. Call out what was sloppy directly (or acknowledge discipline briefly if clean — no over-praising).`,
     `2. State the exact injury or muscle/joint damage they risked by ego-lifting or rushing reps.`,
-    `3. One sharp, non-negotiable correction for the next set + a commanding line to get back to work.`,
-    `If language is ${lang.name} and not Hindi/English, still keep it strict, direct, and commanding.`
+    `3. One sharp, non-negotiable correction for the next set + a commanding closing line.`,
+    `Always end on a complete sentence. If language is ${lang.name} and not Hindi/English, still keep it strict, direct, and commanding.`
   ].join('\n');
 
-  const response = await fetch(`${SARVAM_BASE_URL}/v1/chat/completions`, {
-    method: 'POST',
-    headers: {
-      'api-subscription-key': apiKey,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      model: 'sarvam-105b',
-      messages: [
-        { role: 'system', content: 'You are Amit Bhai, a strict, no-excuses Indian strength coach speaking in sharp Hinglish. Zero sugarcoating, disciplined tough love, never abusive, always safety-first on injury risk.' },
-        { role: 'user', content: prompt }
-      ]
+  const [readyRes, llmRes] = await Promise.allSettled([
+    evaluateReadinessWithPrism({ state: summaryState }),
+    fetchWithRetry(`${SARVAM_BASE_URL}/v1/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'api-subscription-key': apiKey,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: 'sarvam-105b',
+        max_tokens: 520,
+        temperature: 0.65,
+        messages: [
+          { role: 'system', content: 'You are Amit Bhai, a strict, no-excuses Indian strength coach speaking in sharp Hinglish. Zero sugarcoating, disciplined tough love, never abusive, always safety-first on injury risk. Always write complete sentences.' },
+          { role: 'user', content: prompt }
+        ]
+      })
     })
-  });
+  ]);
 
+  if (llmRes.status === 'rejected') {
+    throw llmRes.reason;
+  }
+  const response = llmRes.value;
   if (!response.ok) {
     throw new Error(`Sarvam 105B form analysis error (${response.status})`);
   }
 
   const data = await response.json();
   const analysis = data?.choices?.[0]?.message?.content?.trim() || 'Set complete! Keep your form crisp next round.';
+  const readiness = readyRes.status === 'fulfilled' ? readyRes.value : buildDemoReadiness(summaryState);
 
   return {
     mode: 'live',
@@ -320,28 +358,44 @@ export async function analyzeFormSetWithSarvam({ exercise, workoutMode, reps, du
   };
 }
 
-export async function buddyChatHinglish({ message, profile = {}, exerciseContext = '', history = [] }) {
+export async function buddyChatHinglish({ message, mood = 'strict', profile = {}, exerciseContext = '', history = [] }) {
   const apiKey = getApiKey();
 
   if (!apiKey) {
+    const toneLine = mood === 'calm'
+      ? `Sun ${profile.name || 'athlete'}, aaram se saans le aur steady pace rakh.`
+      : mood === 'hype'
+        ? `Aaja ${profile.name || 'champ'}, aaj poora session phodna hai!`
+        : `Sun ${profile.name || 'athlete'}! Bahane band kar, phone side rakh aur set poora kar.`;
     return {
       mode: 'demo',
       product: 'Sarvam 105B',
-      reply: `Sun ${profile.name || 'athlete'}! Bahane band kar, phone side rakh aur set poora kar. Form tight rakh warna weight kam kar — half reps yahan nahi chalte! Demo mode active hai, live strict coach ke liye API key add karo.`
+      reply: `${toneLine} Form tight rakh aur protein target hit kar. Demo mode active hai, live coach ke liye API key add karo.`
     };
   }
 
+  const moodTone = mood === 'calm'
+    ? 'calm, steady, reassuring recovery coach — grounded, warm, practical, never shouting'
+    : mood === 'hype'
+      ? 'high-energy, pumped-up gym spotter — intense motivation, positive fire, no negativity'
+      : 'STRICT, disciplined, no-excuses Indian gym ustad — tough love, direct commands, zero sugarcoating';
+
   const systemPrompt = [
-    `You are "Amit Bhai" — a STRICT, disciplined, no-excuses Indian gym coach who ALWAYS talks in sharp, commanding Hinglish (Roman Hindi + English, e.g., "Sun!", "Bahane mat bana", "Form sahi kar warna weight kam kar", "Set poora kar", "Protein poora kar, koi shortcut nahi").`,
-    `User: ${profile.name || 'Athlete'}, Goal: ${profile.goal || 'fitness'}, Mode: ${profile.workoutMode || 'gym'}, Current Exercise: ${exerciseContext || 'General workout'}.`,
-    `Style: tough love, direct commands, zero sugarcoating, short punchy 2-4 sentences. Call out laziness, skipped protein, or sloppy form straight. Never be abusive or cruel, and ALWAYS command them to stop immediately if there is real joint/sharp injury pain.`
+    `You are "Amit Bhai" — an Indian gym coach speaking in sharp, natural Hinglish (Roman Hindi + English).`,
+    `Current coaching attitude: ${moodTone}.`,
+    `User: ${profile.name || 'Athlete'}, Goal: ${profile.goal || 'fitness'}, Mode: ${profile.workoutMode || 'gym'}, Diet: ${profile.dietType || 'veg'}, Current Exercise: ${exerciseContext || 'General workout'}.`,
+    `ALWAYS directly answer the user's specific question (e.g. if they ask for vegetarian protein, list real budget Indian foods like paneer, soya chunks, dal, roasted chana, curd, sprouts with protein amounts; if they ask for a 15-min challenge, give exact moves & reps; if they mention sharp pain, tell them to stop immediately and consult a physio).`,
+    `Write 2-4 crisp, COMPLETE sentences. Never leave a sentence cut off. Never be abusive or cruel.`
   ].join(' ');
 
   const sanitizedHistory = Array.isArray(history)
-    ? history.filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string').slice(-8)
+    ? history
+        .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+        .map((m) => ({ role: m.role, content: m.content.slice(0, 1000) }))
+        .slice(-8)
     : [];
 
-  const response = await fetch(`${SARVAM_BASE_URL}/v1/chat/completions`, {
+  const response = await fetchWithRetry(`${SARVAM_BASE_URL}/v1/chat/completions`, {
     method: 'POST',
     headers: {
       'api-subscription-key': apiKey,
@@ -349,10 +403,12 @@ export async function buddyChatHinglish({ message, profile = {}, exerciseContext
     },
     body: JSON.stringify({
       model: 'sarvam-105b',
+      max_tokens: 420,
+      temperature: 0.65,
       messages: [
         { role: 'system', content: systemPrompt },
         ...sanitizedHistory,
-        { role: 'user', content: message }
+        { role: 'user', content: String(message || '').slice(0, 1500) }
       ]
     })
   });
@@ -388,7 +444,7 @@ export async function coachWithSarvam105B({ message, languageCode = 'hi-IN', his
   const systemPrompt = [
     `You are Amit Bhai at Akhada — a strict, no-nonsense Indian strength coach and desi nutritionist.`,
     `Always respond in ${lang.name} (${lang.code}) using sharp, direct, disciplined coaching language — zero fluff, tough love, never abusive.`,
-    `Keep replies concise (3-5 short commanding sentences):`,
+    `Keep replies concise (3-4 short, COMPLETE commanding sentences — never cut off mid-sentence):`,
     `1. Call out the effort straight — acknowledge discipline only if earned, call out skipped work or low volume directly.`,
     `2. Estimate protein & calories if any Indian food is mentioned (roti, dal, poha, idli, paneer, eggs, ragi, rajma, etc.) and call out low protein bluntly.`,
     `3. Give 1 non-negotiable form/overload command and an exact rest timer.`,
@@ -398,10 +454,11 @@ export async function coachWithSarvam105B({ message, languageCode = 'hi-IN', his
   const sanitizedHistory = Array.isArray(history)
     ? history
         .filter((item) => item && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string')
+        .map((item) => ({ role: item.role, content: item.content.slice(0, 1000) }))
         .slice(-6)
     : [];
 
-  const response = await fetch(`${SARVAM_BASE_URL}/v1/chat/completions`, {
+  const response = await fetchWithRetry(`${SARVAM_BASE_URL}/v1/chat/completions`, {
     method: 'POST',
     headers: {
       'api-subscription-key': apiKey,
@@ -409,10 +466,12 @@ export async function coachWithSarvam105B({ message, languageCode = 'hi-IN', his
     },
     body: JSON.stringify({
       model: 'sarvam-105b',
+      max_tokens: 520,
+      temperature: 0.65,
       messages: [
         { role: 'system', content: systemPrompt },
         ...sanitizedHistory,
-        { role: 'user', content: message }
+        { role: 'user', content: String(message || '').slice(0, 1500) }
       ]
     })
   });
@@ -441,7 +500,7 @@ export async function evaluateReadinessWithPrism({ state }) {
     return buildDemoReadiness(state);
   }
 
-  const response = await fetch(`${SARVAM_BASE_URL}/v2/systemone`, {
+  const response = await fetchWithRetry(`${SARVAM_BASE_URL}/v2/systemone`, {
     method: 'POST',
     headers: {
       'api-subscription-key': apiKey,
@@ -504,7 +563,7 @@ export async function transcribeWithSaaras({ audioBuffer, mimeType = 'audio/webm
   formData.append('language_code', lang.code);
   formData.append('mode', 'transcribe');
 
-  const response = await fetch(`${SARVAM_BASE_URL}/speech-to-text`, {
+  const response = await fetchWithRetry(`${SARVAM_BASE_URL}/speech-to-text`, {
     method: 'POST',
     headers: {
       'api-subscription-key': apiKey
@@ -588,6 +647,11 @@ export function prepareTtsInput(rawText, requestedLangCode = 'hi-IN') {
     return { text: cleaned, languageCode: requestedLangCode };
   }
 
+  // Preserve explicitly chosen non-Hindi Indian languages even for Romanized text
+  if (NON_HINDI_INDIC_CODES.has(requestedLangCode)) {
+    return { text: cleaned, languageCode: requestedLangCode };
+  }
+
   // Count unambiguous Hinglish/Hindi words before deciding pronunciation mode
   let hindiHits = 0;
   const seen = new Set();
@@ -647,7 +711,7 @@ export async function speakWithBulbul({ text, languageCode = 'hi-IN', speaker, p
     payload.temperature = safeTemp;
   }
 
-  const response = await fetch(`${SARVAM_BASE_URL}/text-to-speech`, {
+  const response = await fetchWithRetry(`${SARVAM_BASE_URL}/text-to-speech`, {
     method: 'POST',
     headers: {
       'api-subscription-key': apiKey,
@@ -679,6 +743,12 @@ export async function translateWithMayura({ input, sourceLanguageCode = 'auto', 
   const targetLang = getLanguageByCode(targetLanguageCode);
   const apiKey = getApiKey();
 
+  const cleanInput = String(input || '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/[*_`#]+/g, '')
+    .trim()
+    .slice(0, 1000);
+
   if (!apiKey) {
     return {
       mode: 'demo',
@@ -686,22 +756,22 @@ export async function translateWithMayura({ input, sourceLanguageCode = 'auto', 
       model: 'mayura:v1',
       sourceLanguageCode,
       targetLanguageCode: targetLang.code,
-      translatedText: `[${targetLang.name} preview] ${input}`,
+      translatedText: `[${targetLang.name} preview] ${cleanInput}`,
       note: 'Demo mode active — add SARVAM_API_KEY in .env for live Mayura translation.'
     };
   }
 
-  const response = await fetch(`${SARVAM_BASE_URL}/translate`, {
+  const response = await fetchWithRetry(`${SARVAM_BASE_URL}/translate`, {
     method: 'POST',
     headers: {
       'api-subscription-key': apiKey,
       'Content-Type': 'application/json'
     },
     body: JSON.stringify({
-      input: input.slice(0, 1000),
-      source_language_code: sourceLanguageCode,
+      input: cleanInput,
+      source_language_code: sourceLanguageCode || 'auto',
       target_language_code: targetLang.code,
-      mode: 'formal'
+      mode: 'code-mixed'
     })
   });
 

@@ -61,6 +61,11 @@ describe('TTS Text Normalization & Pronunciation Routing', () => {
     assert.equal(res.languageCode, 'hi-IN');
     assert.equal(res.text, 'शाबाश! कमर सीधी रखो।');
   });
+
+  it('preserves explicitly selected non-Hindi Indian languages even for Romanized text', () => {
+    const res = prepareTtsInput('Vanakkam anna, nalla squat pannunga!', 'ta-IN');
+    assert.equal(res.languageCode, 'ta-IN');
+  });
 });
 
 describe('22-Exercise Pose Biomechanics Engine', () => {
@@ -129,9 +134,11 @@ describe('HTTP Server & API Smoke Tests', () => {
     await new Promise((resolve) => server.close(resolve));
   });
 
-  it('serves /api/health with 5 products and 10 Indian languages', async () => {
+  it('serves /api/health with security headers, 5 products and 10 Indian languages', async () => {
     const res = await fetch(`${baseUrl}/api/health`);
     assert.equal(res.status, 200);
+    assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(res.headers.get('x-frame-options'), 'SAMEORIGIN');
     const data = await res.json();
     assert.equal(data.ok, true);
     assert.equal(data.indianLanguagesCount, 10);
@@ -166,8 +173,8 @@ describe('HTTP Server & API Smoke Tests', () => {
     assert.ok(voicesHtml.includes('ashwin_en_sports_energetic'));
   });
 
-  it('rejects empty POST bodies with HTTP 400 validation errors', async () => {
-    for (const route of ['/api/coach', '/api/speak', '/api/buddy']) {
+  it('rejects empty POST bodies and malformed JSON with HTTP 400 validation errors', async () => {
+    for (const route of ['/api/coach', '/api/speak', '/api/buddy', '/api/transcribe', '/api/readiness', '/api/translate']) {
       const res = await fetch(`${baseUrl}${route}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -175,5 +182,11 @@ describe('HTTP Server & API Smoke Tests', () => {
       });
       assert.equal(res.status, 400, `Expected 400 for empty POST ${route}`);
     }
+    const badJson = await fetch(`${baseUrl}/api/coach`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{invalid'
+    });
+    assert.equal(badJson.status, 400);
   });
 });
