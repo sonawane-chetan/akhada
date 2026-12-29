@@ -127,14 +127,14 @@ body {
 .lang-pill:hover { background: var(--surface-3); border-color: var(--border-strong); }
 .lang-pill:focus-within { outline: 2px solid var(--crimson-bright); outline-offset: 2px; }
 .lang-globe { color: var(--crimson-bright); flex-shrink: 0; pointer-events: none; }
-.lang-chevron { display: block; color: var(--muted); flex-shrink: 0; pointer-events: none; }
+.lang-chevron { display: none; }
 .lang-select {
-  appearance: none !important; -webkit-appearance: none !important; -moz-appearance: none !important;
-  background: transparent !important; background-image: none !important;
+  appearance: auto; -webkit-appearance: menulist; -moz-appearance: menulist;
+  background: transparent !important;
   border: 0 !important; border-radius: 0 !important;
   color: var(--ink); font: inherit; font-size: 0.78rem; font-weight: 600;
   height: 36px; line-height: 36px; padding: 0 2px; margin: 0;
-  width: auto; max-width: 118px; min-width: 0;
+  width: auto; max-width: 132px; min-width: 0;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   cursor: pointer; outline: none;
 }
@@ -880,7 +880,7 @@ textarea:focus-visible, input:focus-visible, select:focus-visible, button:focus-
   .hero-card { padding: 1.5rem 1.25rem; border-radius: var(--r-lg); }
   .card { padding: 1.2rem; }
   .strip-cell { padding: 1.05rem 1.05rem; }
-  .camera-stage { aspect-ratio: 4/3; min-height: 260px; max-height: 360px; }
+  .camera-stage { width: 100%; max-width: 100%; aspect-ratio: 4/3; min-height: 0; max-height: 360px; }
   .exercise-strip { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 0.35rem; scrollbar-width: none; }
   .exercise-strip .quick-pill { flex-shrink: 0; }
   .flashcard-grid { grid-template-columns: 1fr; }
