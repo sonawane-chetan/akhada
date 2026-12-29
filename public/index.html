@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=19" />
+  <link rel="stylesheet" href="/styles.css?v=20" />
 </head>
 <body>
   <!-- Sticky Top Navigation Bar -->
@@ -1060,7 +1060,7 @@
             <div><strong id="profTotalWorkouts" class="mono">0</strong><span>Workouts</span></div>
             <div><strong id="profTotalKm" class="mono">0.0</strong><span>Total km</span></div>
             <div><strong id="profTotalSets" class="mono">0</strong><span>Form Sets</span></div>
-            <div><strong id="profStreak" class="mono">1d</strong><span>Streak</span></div>
+            <div><strong id="profStreak" class="mono">0d</strong><span>Streak</span></div>
             <button type="button" id="bannerLogoutBtn" class="btn btn-secondary btn-sm hidden" style="align-self:center;">Sign Out</button>
           </div>
         </div>
@@ -1082,8 +1082,8 @@
           </div>
           <div class="strip-cell">
             <span class="mini-label">TOP EXERCISE</span>
-            <strong id="prTopExercise" class="strip-val-sm">Squats</strong>
-            <span id="prTopExSub" class="kpi-sub">most practiced</span>
+            <strong id="prTopExercise" class="strip-val-sm">—</strong>
+            <span id="prTopExSub" class="kpi-sub">no sets tracked yet</span>
           </div>
         </div>
       </section>
@@ -1234,14 +1234,10 @@
         <span>Email</span>
         <input id="authEmail" type="email" placeholder="you@example.com" required />
       </label>
-      <label class="field">
-        <span>Password</span>
-        <input id="authPassword" type="password" placeholder="••••••••" minlength="4" required />
-      </label>
       <div class="btn-row" style="margin-top:0.5rem;">
         <button type="submit" class="btn btn-primary" style="flex:1;">Continue to Profile</button>
       </div>
-      <p class="muted" style="font-size:0.76rem;text-align:center;margin:0.4rem 0 0;">Stored locally on your device for instant access.</p>
+      <p class="muted" style="font-size:0.76rem;text-align:center;margin:0.4rem 0 0;">Quick local-device profile (no password stored or required).</p>
     </form>
   </dialog>
 
@@ -1252,7 +1248,7 @@
     <button type="button" class="mnav-btn" data-view="formcheck"><span>Form</span></button>
     <button type="button" class="mnav-btn" data-view="cardio"><span>Run</span></button>
     <button type="button" class="mnav-btn" data-view="plan"><span>Plan</span></button>
-    <button type="button" class="mnav-btn" data-view="buddy"><span>Amit Bhai</span></button>
+    <button type="button" class="mnav-btn" data-view="buddy"><span>Coach</span></button>
     <button type="button" class="mnav-btn" data-view="music"><span>Music</span></button>
     <button type="button" class="mnav-btn" data-view="profile"><span>Me</span></button>
   </nav>
@@ -1261,6 +1257,6 @@
     <strong>AKHADA</strong> · Your Personal Gym &amp; Fitness Companion · <a href="/voices" style="color:var(--crimson-bright);text-decoration:none;font-weight:700;">Voice Studio</a>
   </footer>
 
-  <script type="module" src="/app.js?v=26"></script>
+  <script type="module" src="/app.js?v=27"></script>
 </body>
 </html>

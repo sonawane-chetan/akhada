@@ -367,8 +367,21 @@ export function evaluateLandmarks(landmarks, exerciseId) {
     if (shoulderAngle > 105) issues.push('Raising above shoulder height — stop at 90°');
   } else if (t === 'pushup' || t === 'incline_pushup' || t === 'plank') {
     if (hipAngle < 148) issues.push('Hips sagging or piking — squeeze core & glutes');
+  } else if (t === 'bench_press') {
+    if (elbowAngle < 55) issues.push('Dropping bar too low — shoulder joint stress');
+    if (Math.abs(le.y - ls.y) < 0.01 && elbowAngle < 85) issues.push('Flaring elbows high — tuck slightly toward ribs');
+  } else if (t === 'pulldown') {
+    if (torsoTilt > 28) issues.push('Leaning too far back — control the pull with lats');
+  } else if (t === 'row') {
+    if (torsoTilt > 58) issues.push('Rounding torso — brace core and keep back flat');
+  } else if (t === 'tricep_pushdown') {
+    if (shoulderAngle > 42) issues.push('Elbows drifting forward — pin upper arms to sides');
   } else if (t === 'glute_bridge') {
-    if (hipAngle > 180) issues.push('Overarching lower back at top');
+    if (hipAngle > 175 && torsoTilt > 28) issues.push('Overarching lower back at top');
+  } else if (t === 'jumping_jack') {
+    if (elbowAngle < 120 && shoulderAngle > 110) issues.push('Keep arms long through the top of the jack');
+  } else if (t === 'mountain_climber') {
+    if (hipAngle < 138) issues.push('Hips piking high — keep plank line steady');
   } else if (t === 'lunge') {
     if (torsoTilt > 28) issues.push('Chest leaning forward — keep torso upright');
   } else if (t === 'dip') {
@@ -401,7 +414,7 @@ function lerp(a, b, p) {
   return a + (b - a) * p;
 }
 
-// Smooth anatomically grounded kinematics for ALL 22 exercises (zero sudden snapping!)
+// Smooth anatomically grounded kinematics for ALL 32 exercises (zero sudden snapping!)
 export function buildSimulatedFrame(t, exerciseId) {
   const cfg = getExerciseConfig(exerciseId);
   const p = 0.5 - 0.5 * Math.cos(t * 2.1); // smooth 0 -> 1 -> 0 rep cycle

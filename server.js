@@ -67,6 +67,12 @@ const ALLOWED_SPEAKERS = new Set([
   ...BULBUL_V4_COACH_VOICES.map((v) => v.id),
   ...BULBUL_V3_SPEAKERS.map((v) => v.id)
 ]);
+const V4_SPEAKER_IDS = new Set(BULBUL_V4_COACH_VOICES.map((v) => v.id));
+const V3_SPEAKER_IDS = new Set(BULBUL_V3_SPEAKERS.map((v) => v.id));
+const ALLOWED_LANGUAGE_CODES = new Set(SUPPORTED_LANGUAGES.map((l) => l.code));
+const ALLOWED_GOALS = new Set(['muscle_gain', 'fat_loss', 'strength', 'stay_fit', 'endurance', 'maintenance']);
+const ALLOWED_MODES = new Set(['gym', 'home', 'sports']);
+const ALLOWED_DIETS = new Set(['veg', 'egg', 'eggetarian', 'non_veg', 'vegan']);
 const ALLOWED_ORIGINS = new Set([
   'https://akhada.code-host.online',
   'http://localhost:3000',
@@ -79,7 +85,7 @@ const ALLOWED_AUDIO_MIMES = new Set([
 
 const CSP_POLICY = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+  "script-src 'self' https://cdn.jsdelivr.net",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' data: blob: https:",
@@ -87,6 +93,8 @@ const CSP_POLICY = [
   "connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com https://akhada.code-host.online",
   "frame-src https://sketchfab.com https://*.sketchfab.com https://open.spotify.com",
   "worker-src 'self' blob:",
+  "object-src 'none'",
+  "frame-ancestors 'self'",
   "base-uri 'self'",
   "form-action 'self'"
 ].join('; ');
@@ -95,10 +103,55 @@ const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'X-Frame-Options': 'SAMEORIGIN',
-  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'Content-Security-Policy': CSP_POLICY,
   'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(self), accelerometer=(), gyroscope=()'
 };
+
+function getSecurityHeaders(req) {
+  const isHttps = String(req?.headers?.['x-forwarded-proto'] || '').toLowerCase() === 'https' || process.env.NODE_ENV === 'production';
+  return isHttps
+    ? { ...SECURITY_HEADERS, 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' }
+    : SECURITY_HEADERS;
+}
+
+function sanitizeProfile(raw = {}) {
+  const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const goal = ALLOWED_GOALS.has(String(src.goal || '')) ? String(src.goal) : 'muscle_gain';
+  const workoutMode = ALLOWED_MODES.has(String(src.workoutMode || '')) ? String(src.workoutMode) : 'gym';
+  const dietType = ALLOWED_DIETS.has(String(src.dietType || '')) ? String(src.dietType) : 'veg';
+  const weightKg = src.weightKg !== undefined && src.weightKg !== '' ? Number(src.weightKg) : undefined;
+  const heightCm = src.heightCm !== undefined && src.heightCm !== '' ? Number(src.heightCm) : undefined;
+  const age = src.age !== undefined && src.age !== '' ? Number(src.age) : undefined;
+  return {
+    name: String(src.name || 'Athlete').replace(/[\r\n<>]+/g, ' ').trim().slice(0, 60) || 'Athlete',
+    goal,
+    workoutMode,
+    dietType,
+    ...(Number.isFinite(weightKg) ? { weightKg } : {}),
+    ...(Number.isFinite(heightCm) ? { heightCm } : {}),
+    ...(Number.isFinite(age) ? { age } : {})
+  };
+}
+
+function sanitizeJointSnapshot(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out = {};
+  for (const [k, v] of Object.entries(raw).slice(0, 8)) {
+    const cleanKey = String(k).replace(/[^\w\-]/g, '').slice(0, 24);
+    if (!cleanKey) continue;
+    if (typeof v === 'number' && Number.isFinite(v)) out[cleanKey] = v;
+    else if (typeof v === 'string') out[cleanKey] = v.replace(/[\r\n]+/g, ' ').slice(0, 24);
+  }
+  return out;
+}
+
+function audioExtForMime(mimeType) {
+  if (mimeType.includes('wav')) return 'wav';
+  if (mimeType.includes('mp4') || mimeType.includes('m4a')) return 'm4a';
+  if (mimeType.includes('ogg')) return 'ogg';
+  if (mimeType.includes('mpeg')) return 'mp3';
+  return 'webm';
+}
 
 const ipRateBuckets = new Map();
 let globalRateTimestamps = [];
@@ -151,17 +204,17 @@ function validateAudioPayload(body) {
   if (!raw) return { error: 'No audio data provided.' };
   if (!/^[A-Za-z0-9+/=]+$/.test(raw)) return { error: 'Invalid base64 audio payload.' };
   const baseMime = String(body.mimeType || 'audio/webm').split(';')[0].trim().toLowerCase();
-  const mimeType = ALLOWED_AUDIO_MIMES.has(baseMime) ? baseMime : 'audio/webm';
+  if (!ALLOWED_AUDIO_MIMES.has(baseMime)) return { error: 'Unsupported audio MIME type.' };
   const audioBuffer = Buffer.from(raw, 'base64');
   if (!audioBuffer.length) return { error: 'Empty audio buffer.' };
-  return { audioBuffer, mimeType };
+  return { audioBuffer, mimeType: baseMime };
 }
 
 function sendJson(req, res, statusCode, payload, extraHeaders = {}) {
   if (res.headersSent || res.writableEnded) return;
   const body = JSON.stringify(payload);
   res.writeHead(statusCode, {
-    ...SECURITY_HEADERS,
+    ...getSecurityHeaders(req),
     ...getCorsHeaders(req),
     ...extraHeaders,
     'Content-Type': 'application/json; charset=utf-8',
@@ -198,7 +251,14 @@ function readJsonBody(req, maxBytes = MAX_TEXT_BODY_BYTES) {
         return;
       }
       try {
-        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+        const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          const objErr = new Error('JSON body must be an object.');
+          objErr.statusCode = 400;
+          reject(objErr);
+          return;
+        }
+        resolve(parsed);
       } catch {
         const err = new Error('Invalid JSON request body.');
         err.statusCode = 400;
@@ -208,6 +268,16 @@ function readJsonBody(req, maxBytes = MAX_TEXT_BODY_BYTES) {
 
     req.on('error', reject);
   });
+}
+
+function sendHtml404(req, res) {
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>404 — Akhada</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#09090b;color:#fafafa;font-family:system-ui,sans-serif;text-align:center;padding:2rem}a{display:inline-block;margin-top:1rem;padding:0.65rem 1.2rem;border-radius:999px;background:#e11d2e;color:#fff;text-decoration:none;font-weight:700}p{color:#a1a1aa}</style></head><body><main><h1>404 — Page Not Found</h1><p>This route does not exist on Akhada.</p><a href="/">Back to Akhada</a></main></body></html>`;
+  res.writeHead(404, {
+    ...getSecurityHeaders(req),
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'no-store'
+  });
+  res.end(html);
 }
 
 function serveStaticFile(req, reqPath, res) {
@@ -221,12 +291,17 @@ function serveStaticFile(req, reqPath, res) {
 
   fs.stat(resolved, (err, stats) => {
     if (err || !stats.isFile()) {
-      sendJson(req, res, 404, { ok: false, error: 'Not found' });
+      const accept = String(req.headers.accept || '');
+      if (accept.includes('text/html')) {
+        sendHtml404(req, res);
+      } else {
+        sendJson(req, res, 404, { ok: false, error: 'Not found' });
+      }
       return;
     }
     const ext = path.extname(resolved).toLowerCase();
     res.writeHead(200, {
-      ...SECURITY_HEADERS,
+      ...getSecurityHeaders(req),
       'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
       'Cache-Control': ['.html', '.css', '.js'].includes(ext) ? 'no-cache, must-revalidate' : 'public, max-age=3600'
     });
@@ -261,7 +336,7 @@ export function createAppServer() {
       const { pathname } = url;
 
       if (req.method === 'OPTIONS') {
-        res.writeHead(204, { ...SECURITY_HEADERS, ...getCorsHeaders(req) });
+        res.writeHead(204, { ...getSecurityHeaders(req), ...getCorsHeaders(req) });
         return res.end();
       }
 
@@ -353,7 +428,7 @@ export function createAppServer() {
         const parsed = validateAudioPayload(body);
         if (parsed.error) return sendJson(req, res, 400, { ok: false, error: parsed.error });
         const languageCode = String(body.languageCode || 'hi-IN');
-        const ext = parsed.mimeType.includes('wav') ? 'wav' : parsed.mimeType.includes('mp4') || parsed.mimeType.includes('m4a') ? 'm4a' : 'webm';
+        const ext = audioExtForMime(parsed.mimeType);
         const stt = await transcribeWithSaaras({
           audioBuffer: parsed.audioBuffer,
           mimeType: parsed.mimeType,
@@ -368,7 +443,7 @@ export function createAppServer() {
         const parsed = validateAudioPayload(body);
         if (parsed.error) return sendJson(req, res, 400, { ok: false, error: parsed.error });
         const languageCode = String(body.languageCode || 'hi-IN');
-        const ext = parsed.mimeType.includes('wav') ? 'wav' : parsed.mimeType.includes('mp4') || parsed.mimeType.includes('m4a') ? 'm4a' : 'webm';
+        const ext = audioExtForMime(parsed.mimeType);
         const stt = await transcribeWithSaaras({
           audioBuffer: parsed.audioBuffer,
           mimeType: parsed.mimeType,
@@ -402,15 +477,32 @@ export function createAppServer() {
         if (!text) {
           return sendJson(req, res, 400, { ok: false, error: 'Text is required for speech synthesis.' });
         }
-        const rawSpeaker = body.speaker ? String(body.speaker) : undefined;
-        const safeSpeaker = rawSpeaker && ALLOWED_SPEAKERS.has(rawSpeaker) ? rawSpeaker : 'ashwin_en_sports_energetic';
-        const safeModel = body.model === 'bulbul:v3' || body.model === 'bulbul:v4-flash' ? body.model : undefined;
+        const rawSpeaker = body.speaker !== undefined && body.speaker !== null && body.speaker !== ''
+          ? String(body.speaker)
+          : undefined;
+        if (rawSpeaker !== undefined && !ALLOWED_SPEAKERS.has(rawSpeaker)) {
+          return sendJson(req, res, 400, { ok: false, error: 'Unknown speaker ID.' });
+        }
+        const rawModel = body.model !== undefined && body.model !== null && body.model !== ''
+          ? String(body.model)
+          : undefined;
+        if (rawModel !== undefined && rawModel !== 'bulbul:v3' && rawModel !== 'bulbul:v4-flash') {
+          return sendJson(req, res, 400, { ok: false, error: 'Unsupported Bulbul model.' });
+        }
+        if (rawSpeaker !== undefined && rawModel !== undefined) {
+          if (rawModel === 'bulbul:v4-flash' && !V4_SPEAKER_IDS.has(rawSpeaker)) {
+            return sendJson(req, res, 400, { ok: false, error: 'Speaker does not belong to bulbul:v4-flash.' });
+          }
+          if (rawModel === 'bulbul:v3' && !V3_SPEAKER_IDS.has(rawSpeaker)) {
+            return sendJson(req, res, 400, { ok: false, error: 'Speaker does not belong to bulbul:v3.' });
+          }
+        }
         const rawPace = body.pace !== undefined && body.pace !== null ? Number(body.pace) : 0.98;
         const speech = await speakWithBulbul({
           text,
           languageCode: String(body.languageCode || 'hi-IN'),
-          speaker: safeSpeaker,
-          model: safeModel,
+          speaker: rawSpeaker,
+          model: rawModel,
           pace: Number.isFinite(rawPace) ? rawPace : 0.98,
           temperature: body.temperature !== undefined && body.temperature !== null ? Number(body.temperature) : undefined
         });
@@ -419,17 +511,17 @@ export function createAppServer() {
 
       if (req.method === 'POST' && pathname === '/api/plan') {
         const body = await readJsonBody(req, MAX_TEXT_BODY_BYTES);
-        const profile = body.profile && typeof body.profile === 'object' ? body.profile : {};
-        if (profile.weightKg !== undefined && (Number(profile.weightKg) < 25 || Number(profile.weightKg) > 250 || !Number.isFinite(Number(profile.weightKg)))) {
+        const profile = sanitizeProfile(body.profile);
+        if (profile.weightKg !== undefined && (profile.weightKg < 25 || profile.weightKg > 250)) {
           return sendJson(req, res, 400, { ok: false, error: 'Weight must be between 25 and 250 kg.' });
         }
-        if (profile.heightCm !== undefined && (Number(profile.heightCm) < 100 || Number(profile.heightCm) > 240 || !Number.isFinite(Number(profile.heightCm)))) {
+        if (profile.heightCm !== undefined && (profile.heightCm < 100 || profile.heightCm > 240)) {
           return sendJson(req, res, 400, { ok: false, error: 'Height must be between 100 and 240 cm.' });
         }
-        if (profile.age !== undefined && (Number(profile.age) < 10 || Number(profile.age) > 100 || !Number.isFinite(Number(profile.age)))) {
+        if (profile.age !== undefined && (profile.age < 10 || profile.age > 100)) {
           return sendJson(req, res, 400, { ok: false, error: 'Age must be between 10 and 100.' });
         }
-        const languageCode = String(body.languageCode || profile.languageCode || 'hi-IN');
+        const languageCode = String(body.languageCode || 'hi-IN');
         const plan = await generatePersonalizedPlan({ profile, languageCode });
         return sendJson(req, res, 200, { ok: true, plan });
       }
@@ -437,13 +529,15 @@ export function createAppServer() {
       if (req.method === 'POST' && pathname === '/api/form-analyze') {
         const body = await readJsonBody(req, MAX_TEXT_BODY_BYTES);
         const exercise = String(body.exercise || 'Squats').trim().slice(0, 80);
+        const rawMode = String(body.workoutMode || 'gym').toLowerCase();
+        const workoutMode = ALLOWED_MODES.has(rawMode) ? rawMode : 'gym';
         const result = await analyzeFormSetWithSarvam({
           exercise,
-          workoutMode: String(body.workoutMode || 'gym').slice(0, 24),
+          workoutMode,
           reps: Math.min(500, Math.max(0, Number(body.reps) || 0)),
           durationSec: Math.min(3600, Math.max(0, Number(body.durationSec) || 0)),
           mistakes: Array.isArray(body.mistakes) ? body.mistakes.slice(0, 12).map((m) => String(m).slice(0, 160)) : [],
-          jointSnapshot: body.jointSnapshot && typeof body.jointSnapshot === 'object' ? body.jointSnapshot : {},
+          jointSnapshot: sanitizeJointSnapshot(body.jointSnapshot),
           languageCode: String(body.languageCode || 'hi-IN')
         });
         return sendJson(req, res, 200, { ok: true, result });
@@ -461,7 +555,7 @@ export function createAppServer() {
           message,
           mood,
           languageCode: String(body.languageCode || 'hi-IN'),
-          profile: body.profile && typeof body.profile === 'object' ? body.profile : {},
+          profile: sanitizeProfile(body.profile),
           exerciseContext: String(body.exerciseContext || '').slice(0, 80),
           history: body.history
         });
@@ -474,10 +568,18 @@ export function createAppServer() {
         if (!input) {
           return sendJson(req, res, 400, { ok: false, error: 'Input text is required for translation.' });
         }
+        const sourceLanguageCode = String(body.sourceLanguageCode || 'auto');
+        if (sourceLanguageCode !== 'auto' && !ALLOWED_LANGUAGE_CODES.has(sourceLanguageCode)) {
+          return sendJson(req, res, 400, { ok: false, error: 'Unsupported source language code.' });
+        }
+        const targetLanguageCode = String(body.targetLanguageCode || 'en-IN');
+        if (!ALLOWED_LANGUAGE_CODES.has(targetLanguageCode)) {
+          return sendJson(req, res, 400, { ok: false, error: 'Unsupported target language code.' });
+        }
         const translation = await translateWithMayura({
           input,
-          sourceLanguageCode: String(body.sourceLanguageCode || 'auto'),
-          targetLanguageCode: String(body.targetLanguageCode || 'en-IN')
+          sourceLanguageCode,
+          targetLanguageCode
         });
         return sendJson(req, res, 200, { ok: true, translation });
       }

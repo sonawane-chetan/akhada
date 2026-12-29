@@ -102,7 +102,7 @@ const NON_HINDI_INDIC_CODES = new Set([
   'ta-IN', 'te-IN', 'kn-IN', 'ml-IN', 'mr-IN', 'bn-IN', 'gu-IN', 'pa-IN', 'od-IN'
 ]);
 
-async function fetchWithRetry(url, options, { timeoutMs = 14000, retries = 1 } = {}) {
+async function fetchWithRetry(url, options, { timeoutMs = 11000, retries = 1 } = {}) {
   let lastErr;
   for (let attempt = 0; attempt <= retries; attempt += 1) {
     try {
@@ -119,10 +119,11 @@ async function fetchWithRetry(url, options, { timeoutMs = 14000, retries = 1 } =
       return response;
     } catch (err) {
       lastErr = err;
-      if (attempt < retries) {
-        await new Promise((r) => setTimeout(r, 350));
-        continue;
+      // Do not retry timed-out or aborted non-idempotent POSTs to avoid double-billing and >40s hangs
+      if (err?.name === 'TimeoutError' || err?.name === 'AbortError' || attempt >= retries) {
+        throw err;
       }
+      await new Promise((r) => setTimeout(r, 350));
     }
   }
   throw lastErr;
@@ -230,11 +231,17 @@ export async function generatePersonalizedPlan({ profile, languageCode = 'hi-IN'
     return fallbackPlan;
   }
 
+  const summaryLangRule = NON_HINDI_INDIC_CODES.has(lang.code)
+    ? `2 encouraging lines in ${lang.name} (${lang.code})`
+    : lang.code === 'en-IN'
+      ? `2 encouraging lines in crisp Indian English`
+      : `2 encouraging lines in Hinglish/English`;
+
   const prompt = [
     `Create a practical Indian fitness & diet plan as strict JSON only (no markdown fences).`,
     `User profile: Name=${profile.name}, Age=${age}, Weight=${weight}kg, Height=${heightCm}cm, BMI=${bmi}, Goal=${goal}, WorkoutMode=${mode}, DietType=${dietType}, PreferredLanguage=${lang.name}.`,
     `Return JSON with EXACT keys:`,
-    `{ "summary": string (2 encouraging lines in Hinglish/English), "calories": number, "proteinGrams": number, "workoutSplit": [{ "day": string, "exercises": [string] }] (4 days), "dietPlan": [{ "meal": string, "items": string }] (${isSports ? '5 Indian sports-nutrition meals: Breakfast, Pre-Training, Post-Training Recovery (with electrolytes like nimbu-pani or coconut water), Lunch, Dinner' : '4 Indian home-friendly meals: Breakfast, Lunch, Evening Snack, Dinner'}) }`,
+    `{ "summary": string (${summaryLangRule}), "calories": number, "proteinGrams": number, "workoutSplit": [{ "day": string, "exercises": [string] }] (4 days), "dietPlan": [{ "meal": string, "items": string }] (${isSports ? '5 Indian sports-nutrition meals: Breakfast, Pre-Training, Post-Training Recovery (with electrolytes like nimbu-pani or coconut water), Lunch, Dinner' : '4 Indian home-friendly meals: Breakfast, Lunch, Evening Snack, Dinner'}) }`,
     isSports ? `This athlete trains for sports: focus the split on explosive power, speed, agility, injury prevention and match conditioning (cricket, football, kabaddi, badminton), and fuel with higher carbs around training.` : ''
   ].filter(Boolean).join('\n');
 
@@ -258,13 +265,21 @@ export async function generatePersonalizedPlan({ profile, languageCode = 'hi-IN'
 
   if (!response.ok) {
     console.warn(`[Sarvam 105B plan fallback] HTTP ${response.status}`);
-    return fallbackPlan;
+    return { ...fallbackPlan, mode: 'live-fallback' };
   }
 
   const data = await response.json();
+  if (data?.choices?.[0]?.finish_reason === 'length') {
+    console.warn('[Sarvam 105B plan] finish_reason=length');
+  }
   const raw = data?.choices?.[0]?.message?.content?.trim() || '';
   try {
-    const cleaned = raw.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
+    let cleaned = raw.replace(/```json\s*/gi, '').replace(/```/g, '').trim();
+    const firstBrace = cleaned.indexOf('{');
+    const lastBrace = cleaned.lastIndexOf('}');
+    if (firstBrace >= 0 && lastBrace > firstBrace) {
+      cleaned = cleaned.slice(firstBrace, lastBrace + 1);
+    }
     const parsed = JSON.parse(cleaned);
     if (Array.isArray(parsed.workoutSplit) && Array.isArray(parsed.dietPlan)) {
       return {
@@ -305,18 +320,37 @@ export async function analyzeFormSetWithSarvam({ exercise, workoutMode, reps, du
     };
   }
 
-  const prompt = [
-    `You are Amit Bhai, a strict, no-excuses Indian gym ustad speaking in sharp, commanding Hinglish (easy Latin script, like "Sun!", "Bahane band kar!", "Ruk ja!", "Form sahi kar!").`,
-    `The user just finished a camera-tracked set of ${exercise} (${workoutMode}).`,
-    `Stats: ${reps} reps in ${durationSec}s.`,
-    `Measured joint angles snapshot: ${JSON.stringify(jointSnapshot)}`,
-    `Detected form issues: ${mistakeList.join('; ')}`,
-    `Give a crisp 3-part tough-love critique in Hinglish (3-4 complete short sentences, zero sugarcoating, never abusive):`,
-    `1. Call out what was sloppy directly (or acknowledge discipline briefly if clean — no over-praising).`,
-    `2. State the exact injury or muscle/joint damage they risked by ego-lifting or rushing reps.`,
-    `3. One sharp, non-negotiable correction for the next set + a commanding closing line.`,
-    `Always end on a complete sentence. If language is ${lang.name} and not Hindi/English, still keep it strict, direct, and commanding.`
-  ].join('\n');
+  const hasMistakes = Array.isArray(mistakes) && mistakes.length > 0;
+  const formLangRule = NON_HINDI_INDIC_CODES.has(lang.code)
+    ? `Respond in natural, commanding ${lang.name} (${lang.code}) with clear gym cues.`
+    : lang.code === 'en-IN'
+      ? 'Respond in sharp, commanding Indian English.'
+      : 'Speak in sharp, commanding Hinglish (easy Latin script, like "Sun!", "Ruk ja!", "Form sahi kar!").';
+
+  const prompt = hasMistakes
+    ? [
+        `You are Amit Bhai, a strict, no-excuses Indian gym ustad. ${formLangRule}`,
+        `The user just finished a camera-tracked set of ${exercise} (${workoutMode}) with REAL detected form issues.`,
+        `Stats: ${reps} reps in ${durationSec}s.`,
+        `Measured joint angles snapshot: ${JSON.stringify(jointSnapshot)}`,
+        `Detected form issues: ${mistakeList.join('; ')}`,
+        `Give a crisp 3-part tough-love critique (3-4 complete short sentences, zero sugarcoating, never abusive):`,
+        `1. Call out the exact sloppy issue directly.`,
+        `2. State the exact injury or muscle/joint damage risked by repeating that flaw.`,
+        `3. One sharp, non-negotiable correction for the next set + a commanding closing line.`,
+        `Always end on a complete sentence.`
+      ].join('\n')
+    : [
+        `You are Amit Bhai, a strict, no-excuses Indian gym ustad. ${formLangRule}`,
+        `The user just finished a camera-tracked set of ${exercise} (${workoutMode}) with GOOD FORM and zero detected alignment issues.`,
+        `Stats: ${reps} reps in ${durationSec}s.`,
+        `Measured joint angles snapshot: ${JSON.stringify(jointSnapshot)}`,
+        `IMPORTANT: Do NOT invent form flaws, ego-lifting, or meniscus/back injury warnings because the tracked alignment was clean!`,
+        `Give a crisp 3-sentence reply:`,
+        `1. Briefly acknowledge the clean, disciplined set (no over-praising).`,
+        `2. Note one practical tempo or breathing cue to keep the next set equally sharp.`,
+        `3. Give a short rest-and-go command for the next set.`
+      ].join('\n');
 
   const [readyRes, llmRes] = await Promise.allSettled([
     evaluateReadinessWithPrism({ state: summaryState }),
@@ -433,6 +467,9 @@ export async function buddyChatHinglish({ message, mood = 'strict', languageCode
   }
 
   const data = await response.json();
+  if (data?.choices?.[0]?.finish_reason === 'length') {
+    console.warn('[Sarvam 105B buddy] finish_reason=length');
+  }
   return {
     mode: 'live',
     product: 'Sarvam 105B',
@@ -498,6 +535,9 @@ export async function coachWithSarvam105B({ message, languageCode = 'hi-IN', his
   }
 
   const data = await response.json();
+  if (data?.choices?.[0]?.finish_reason === 'length') {
+    console.warn('[Sarvam 105B coach] finish_reason=length');
+  }
   const reply = data?.choices?.[0]?.message?.content?.trim() || 'Could not generate a coaching note right now.';
 
   return {
@@ -589,9 +629,13 @@ export async function transcribeWithSaaras({ audioBuffer, mimeType = 'audio/webm
 
   if (!response.ok) {
     const errText = await response.text().catch(() => '');
-    const err = new Error(`Saaras STT API error (${response.status}): ${errText.slice(0, 240)}`);
-    if (response.status === 400 || response.status === 422) err.statusCode = 400;
-    throw err;
+    console.warn(`[Saaras STT HTTP ${response.status}]`, errText.slice(0, 240));
+    if (response.status === 400 || response.status === 422) {
+      const err = new Error('Audio could not be transcribed — please send a valid audio clip.');
+      err.statusCode = 400;
+      throw err;
+    }
+    throw new Error(`Saaras STT API error (${response.status})`);
   }
 
   const data = await response.json();
@@ -611,7 +655,7 @@ export function naturalizeSpeechText(raw) {
     .replace(/(\d+)\s*[x×]\s*(\d+)/gi, '$1 sets of $2')
     .replace(/(\d+(?:\.\d+)?)\s*kg\b/gi, '$1 kilo')
     .replace(/(\d+)\s*(?:sec|secs)\b/gi, '$1 seconds')
-    .replace(/(\d+)s\b/g, '$1 seconds')
+    .replace(/\b(\d{1,3})s\b/g, '$1 seconds')
     .replace(/(\d+)\s*(?:min|mins)\b/gi, '$1 minutes')
     .replace(/[·|]+/g, ', ')
     .replace(/\s{2,}/g, ' ')
@@ -654,7 +698,8 @@ const ROMAN_HINDI_TO_DEVANAGARI = {
 
 const AMBIGUOUS_EN_WORDS = new Set([
   'sun', 'band', 'do', 'ja', 'se', 'ya', 'le', 'me', 'pe', 'par',
-  'ko', 'ka', 'ki', 'ke', 'to', 'hi', 'ho'
+  'ko', 'ka', 'ki', 'ke', 'to', 'hi', 'ho',
+  'mat', 'dal', 'paneer', 'roti', 'chai', 'dahi'
 ]);
 
 const INDIC_SCRIPT_RE = /[\u0900-\u0D7F]/;
@@ -695,6 +740,17 @@ export function prepareTtsInput(rawText, requestedLangCode = 'hi-IN') {
 
 const ttsCache = new Map();
 const TTS_CACHE_MAX = 25;
+const TTS_CACHE_MAX_BYTES = 12 * 1024 * 1024;
+let ttsCacheBytes = 0;
+
+function evictTtsCacheIfNeeded(incomingBytes = 0) {
+  while (ttsCache.size > 0 && (ttsCache.size >= TTS_CACHE_MAX || ttsCacheBytes + incomingBytes > TTS_CACHE_MAX_BYTES)) {
+    const oldestKey = ttsCache.keys().next().value;
+    const oldestVal = ttsCache.get(oldestKey);
+    ttsCacheBytes = Math.max(0, ttsCacheBytes - (oldestVal?.audioBase64?.length || 0));
+    ttsCache.delete(oldestKey);
+  }
+}
 
 export async function speakWithBulbul({ text, languageCode = 'hi-IN', speaker, pace, model, temperature } = {}) {
   const lang = getLanguageByCode(languageCode);
@@ -724,6 +780,9 @@ export async function speakWithBulbul({ text, languageCode = 'hi-IN', speaker, p
   const cacheKey = `${selectedModel}|${selectedSpeaker}|${prepared.languageCode}|${safePace.toFixed(2)}|${safeTemp.toFixed(2)}|${prepared.text}`;
   const cached = ttsCache.get(cacheKey);
   if (cached) {
+    // True LRU refresh
+    ttsCache.delete(cacheKey);
+    ttsCache.set(cacheKey, cached);
     return { ...cached, cached: true };
   }
 
@@ -768,10 +827,12 @@ export async function speakWithBulbul({ text, languageCode = 'hi-IN', speaker, p
     useBrowserFallback: !audioBase64
   };
   if (audioBase64) {
-    if (ttsCache.size >= TTS_CACHE_MAX) {
-      ttsCache.delete(ttsCache.keys().next().value);
+    const incomingBytes = audioBase64.length;
+    if (incomingBytes <= TTS_CACHE_MAX_BYTES) {
+      evictTtsCacheIfNeeded(incomingBytes);
+      ttsCache.set(cacheKey, result);
+      ttsCacheBytes += incomingBytes;
     }
-    ttsCache.set(cacheKey, result);
   }
   return result;
 }

@@ -180,6 +180,7 @@
       }
 
       if (myToken !== playToken) return;
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       audioEl.src = src;
       await audioEl.play();
       if (myToken !== playToken) return;

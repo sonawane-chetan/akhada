@@ -1,5 +1,12 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 import {
   INDIAN_LANGUAGES,
@@ -82,9 +89,16 @@ describe('TTS Text Normalization & Pronunciation Routing', () => {
     assert.equal(res.languageCode, 'hi-IN');
     assert.ok(!res.text.includes('function Object'), `Prototype leaked: ${res.text}`);
   });
+
+  it('does not corrupt decades like 1990s and keeps English sentences with desi foods in en-IN', () => {
+    assert.ok(naturalizeSpeechText('classic 1990s lifts 90s rest').includes('1990s'));
+    assert.ok(naturalizeSpeechText('classic 1990s lifts 90s rest').includes('90 seconds'));
+    const foodRes = prepareTtsInput('Grab dal and paneer after your workout', 'hi-IN');
+    assert.equal(foodRes.languageCode, 'en-IN');
+  });
 });
 
-describe('22-Exercise Pose Biomechanics Engine', () => {
+describe('32-Exercise Pose Biomechanics Engine', () => {
   it('defines 22 total exercises across gym and home modes', () => {
     assert.equal(EXERCISES.gym.length + EXERCISES.home.length, 22);
   });
@@ -232,11 +246,20 @@ describe('HTTP Server & API Smoke Tests', () => {
       headers: { Origin: 'https://evil.example' }
     });
     assert.equal(health.status, 200);
-    assert.ok(health.headers.get('content-security-policy')?.includes("default-src 'self'"));
+    const csp = health.headers.get('content-security-policy') || '';
+    assert.ok(csp.includes("default-src 'self'"));
+    const scriptDirective = csp.split(';').map((s) => s.trim()).find((d) => d.startsWith('script-src')) || '';
+    assert.ok(!scriptDirective.includes("'unsafe-inline'"), `script-src must not allow unsafe-inline: ${scriptDirective}`);
+    assert.ok(csp.includes("object-src 'none'"));
+    assert.ok(csp.includes("frame-ancestors 'self'"));
     assert.equal(health.headers.get('access-control-allow-origin'), null);
 
     const notFound = await fetch(`${baseUrl}/api/nonexistent`);
     assert.equal(notFound.status, 404);
+
+    const html404 = await fetch(`${baseUrl}/does-not-exist`, { headers: { Accept: 'text/html' } });
+    assert.equal(html404.status, 404);
+    assert.ok((html404.headers.get('content-type') || '').includes('text/html'));
 
     const traversal = await fetch(`${baseUrl}/..%2fpackage.json`);
     assert.ok(traversal.status === 403 || traversal.status === 404);
@@ -247,6 +270,152 @@ describe('HTTP Server & API Smoke Tests', () => {
       body: JSON.stringify({ state: 'x'.repeat(140 * 1024) })
     });
     assert.equal(huge.status, 413);
+  });
+
+  it('rejects JSON null, disallowed audio MIME, speaker/model mismatch, and bad translate source', async () => {
+    const nullBody = await fetch(`${baseUrl}/api/coach`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: 'null'
+    });
+    assert.equal(nullBody.status, 400);
+
+    const badMime = await fetch(`${baseUrl}/api/transcribe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ audioBase64: 'AAAA', mimeType: 'image/png' })
+    });
+    assert.equal(badMime.status, 400);
+
+    const mismatch = await fetch(`${baseUrl}/api/speak`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Hello', speaker: 'priya', model: 'bulbul:v4-flash' })
+    });
+    assert.equal(mismatch.status, 400);
+
+    const badSrc = await fetch(`${baseUrl}/api/translate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ input: 'Hello', sourceLanguageCode: 'xx-XX', targetLanguageCode: 'hi-IN' })
+    });
+    assert.equal(badSrc.status, 400);
+  });
+});
+
+describe('Frontend Runtime Boot Smoke Test (vm)', () => {
+  it('executes public/app.js init() cleanly without uncaught ReferenceError or TypeError', async () => {
+    const appPath = path.resolve(__dirname, '../public/app.js');
+    const src = fs.readFileSync(appPath, 'utf8')
+      .replace(/^import\s+\{[\s\S]*?\}\s+from\s+['"]\.\/pose\.js(?:\?[^'"]*)?['"];?\s*/m, '');
+
+    const makeEl = (id = '') => {
+      const elObj = {
+        id,
+        value: '',
+        textContent: '',
+        innerHTML: '',
+        placeholder: '',
+        src: '',
+        srcObject: null,
+        width: 640,
+        height: 480,
+        checked: false,
+        disabled: false,
+        dataset: {},
+        style: {},
+        offsetWidth: 80,
+        offsetLeft: 0,
+        classList: {
+          add() {},
+          remove() {},
+          toggle() {},
+          contains() { return false; }
+        },
+        setAttribute() {},
+        getAttribute() { return ''; },
+        appendChild() {},
+        append() {},
+        addEventListener() {},
+        querySelector() { return makeEl('sub'); },
+        querySelectorAll() { return []; },
+        getContext() { return { clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, arc() {}, fill() {}, fillText() {} }; },
+        focus() {},
+        reset() {},
+        showModal() {},
+        close() {},
+        play() { return Promise.resolve(); },
+        pause() {}
+      };
+      return elObj;
+    };
+
+    const store = new Map();
+    const elCache = new Map();
+    const getEl = (id) => {
+      if (!elCache.has(id)) elCache.set(id, makeEl(id));
+      return elCache.get(id);
+    };
+
+    const sandbox = {
+      console,
+      Math,
+      Date,
+      JSON,
+      Number,
+      String,
+      Array,
+      Object,
+      Set,
+      Map,
+      RegExp,
+      Error,
+      Promise,
+      setTimeout: () => 0,
+      clearTimeout: () => {},
+      setInterval: () => 0,
+      clearInterval: () => {},
+      requestAnimationFrame: () => 0,
+      cancelAnimationFrame: () => {},
+      encodeURIComponent,
+      performance: { now: () => 0 },
+      localStorage: {
+        getItem: (k) => store.has(k) ? store.get(k) : null,
+        setItem: (k, v) => store.set(k, String(v)),
+        removeItem: (k) => store.delete(k)
+      },
+      navigator: {},
+      location: { protocol: 'http:', href: 'http://localhost:3000/' },
+      fetch: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ languages: SUPPORTED_LANGUAGES })
+      }),
+      document: {
+        getElementById: getEl,
+        querySelector: () => makeEl('qs'),
+        querySelectorAll: () => [],
+        createElement: (tag) => makeEl(tag)
+      },
+      window: {
+        addEventListener() {},
+        scrollTo() {},
+        speechSynthesis: { cancel() {}, speak() {} }
+      },
+      EXERCISES,
+      getExerciseConfig,
+      buildSimulatedFrame,
+      evaluateLandmarks,
+      drawSkeleton() {},
+      loadMediaPipePose: async () => ({ detectForVideo: () => ({}) }),
+      getSketchfabEmbedUrl: (uid) => `https://sketchfab.com/models/${uid}/embed`
+    };
+    sandbox.globalThis = sandbox;
+
+    vm.createContext(sandbox);
+    vm.runInContext(src, sandbox, { filename: 'public/app.js' });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.ok(true);
   });
 });
 

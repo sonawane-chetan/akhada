@@ -128,6 +128,7 @@ function switchView(viewName) {
     stopCameraOrSim(true);
   }
   if (activeRecorder) {
+    micAborted = true;
     try { activeRecorder.stop(); } catch {}
   }
   document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
@@ -208,13 +209,15 @@ function updateLiveProfileCalc() {
   const age = calcAge(el('profDob').value);
   const w = Number(el('profWeight').value);
   const h = Number(el('profHeight').value);
-  const bmi = calcBmi(w, h);
+  const validW = Number.isFinite(w) && w >= 25 && w <= 250;
+  const validH = Number.isFinite(h) && h >= 100 && h <= 240;
+  const bmi = validW && validH ? calcBmi(w, h) : null;
   const goal = el('profGoal').value;
 
-  el('calcAge').textContent = age ? `${age} yrs` : '—';
+  el('calcAge').textContent = age && age >= 10 && age <= 100 ? `${age} yrs` : '—';
   el('calcBmi').textContent = bmi || '—';
-  el('calcCals').textContent = w ? `${goal === 'fat_loss' ? Math.max(1500, Math.round(w * 24)) : Math.round(w * 32)} kcal` : '—';
-  el('calcProt').textContent = w ? `${Math.round(w * 1.6)}g` : '—';
+  el('calcCals').textContent = validW ? `${goal === 'fat_loss' ? Math.max(1500, Math.round(w * 24)) : Math.round(w * 32)} kcal` : '—';
+  el('calcProt').textContent = validW ? `${Math.round(w * 1.6)}g` : '—';
 }
 
 ['profDob', 'profWeight', 'profHeight', 'profGoal'].forEach((id) => {
@@ -292,9 +295,31 @@ el('profileForm').addEventListener('submit', async (e) => {
 function performLogout() {
   const keysToRemove = [
     KEYS.auth, KEYS.profile, KEYS.plan, KEYS.logs, KEYS.runs,
-    KEYS.water, KEYS.weights, KEYS.prs, KEYS.setsCount, KEYS.mealLog, KEYS.playlists
+    KEYS.water, KEYS.weights, KEYS.prs, KEYS.setsCount, KEYS.mealLog, KEYS.playlists,
+    'akhada_voice_v2'
   ];
   keysToRemove.forEach((k) => localStorage.removeItem(k));
+  stopCameraOrSim(true);
+  stopRestTimer();
+  if (state.beatInterval) {
+    clearInterval(state.beatInterval);
+    state.beatInterval = null;
+    if (el('beatToggleBtn')) el('beatToggleBtn').textContent = 'Play Built-in Beat';
+  }
+  if (state.audioCtx && typeof state.audioCtx.close === 'function') {
+    state.audioCtx.close().catch(() => {});
+    state.audioCtx = null;
+  }
+  if (runWatchId !== null && navigator.geolocation) {
+    navigator.geolocation.clearWatch(runWatchId);
+    runWatchId = null;
+  }
+  clearInterval(runTimerId);
+  runTimerId = null;
+  if (activeRecorder) {
+    micAborted = true;
+    try { activeRecorder.stop(); } catch {}
+  }
   state.profile = null;
   state.plan = null;
   state.logs = [];
@@ -632,12 +657,29 @@ function mapPlanSlot(label = '') {
   return 'Snacks';
 }
 
+function truncateOnWord(text, maxLen = 72) {
+  const s = String(text || '').trim();
+  if (s.length <= maxLen) return s;
+  const cut = s.slice(0, maxLen);
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${(lastSpace > 24 ? cut.slice(0, lastSpace) : cut).trim()}…`;
+}
+
 function renderPlan(plan) {
   if (!plan) return;
   state.plan = plan;
   writeJSON(KEYS.plan, plan);
-  el('planOverviewBanner').textContent = plan.summary;
+  const modeNote = plan.mode === 'demo'
+    ? ' (Demo Mode template)'
+    : plan.mode === 'live-fallback'
+      ? ' (Backup template — AI reply could not be parsed)'
+      : '';
+  el('planOverviewBanner').textContent = `${plan.summary}${modeNote}`;
   el('planOverviewBanner').classList.remove('hidden');
+  if (el('planMode')) {
+    const m = state.formMode || state.profile?.workoutMode || 'gym';
+    el('planMode').textContent = m === 'home' ? 'Home' : m === 'sports' ? 'Sports' : 'Gym';
+  }
   el('planCalories').textContent = `${plan.calories} kcal`;
   el('planProtein').textContent = `${plan.proteinGrams}g`;
   el('kpiCalories').textContent = plan.calories;
@@ -723,7 +765,7 @@ function syncPlanMealsToToday(plan) {
     const ratio = (slotWeights[slot] || 0.25) / Math.max(0.01, totalW);
     buckets[slot].push({
       id: `plan-${Date.now()}-${idx}`,
-      name: (m.items || m.meal || 'Desi Meal').slice(0, 72),
+      name: truncateOnWord(m.items || m.meal || 'Desi Meal', 72),
       serving: m.meal || '1 serving',
       kcal: Math.round((cals * ratio) / 10) * 10,
       p: Math.round(protG * ratio),
@@ -754,7 +796,14 @@ el('addMealDrawer')?.addEventListener('submit', (e) => {
   const cat = el('addMealCat').value || 'Breakfast';
   const name = el('addMealName').value.trim();
   const kcal = Number(el('addMealCals').value) || 0;
-  if (!name) return;
+  if (!name) {
+    if (el('addMealName')) {
+      el('addMealName').focus();
+      el('addMealName').placeholder = 'Enter a meal name first';
+    }
+    return;
+  }
+  if (kcal < 0 || kcal > 5000) return;
   const log = getMealLog();
   const dayKey = state.activeMealDay || 'today';
   if (!log[dayKey]) log[dayKey] = { Breakfast: [], Lunch: [], Dinner: [], Snacks: [] };
@@ -821,7 +870,7 @@ el('translatePlanBtn').addEventListener('click', async () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         input: cleanSummary,
-        sourceLanguageCode: 'en-IN',
+        sourceLanguageCode: 'auto',
         targetLanguageCode
       })
     });
@@ -921,7 +970,10 @@ document.querySelectorAll('[data-sample]').forEach((btn) => {
 el('logForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const message = el('logInput').value.trim();
-  if (!message) return;
+  if (!message) {
+    setStatus('Enter a workout, meal, or recovery note first.');
+    return;
+  }
   el('submitBtn').disabled = true;
   setStatus('Analyzing your log…');
   try {
@@ -959,7 +1011,10 @@ async function blobToBase64(blob) {
   });
 }
 
+let speakToken = 0;
+
 async function speakText(text, audioEl) {
+  const myToken = ++speakToken;
   const savedVoice = readJSON('akhada_voice_v2', {});
   try {
     const res = await fetch('/api/speak', {
@@ -975,8 +1030,10 @@ async function speakText(text, audioEl) {
       })
     });
     const data = await res.json();
+    if (myToken !== speakToken) return;
     if (!res.ok) throw new Error(data.error || `Audio failed (${res.status})`);
     if (data.ok && data.speech?.audioBase64) {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       audioEl.src = `data:${data.speech.mimeType || 'audio/wav'};base64,${data.speech.audioBase64}`;
       audioEl.classList.remove('hidden');
       await audioEl.play().catch(() => {});
@@ -989,9 +1046,15 @@ async function speakText(text, audioEl) {
         u.onend = () => setAitSpeaking(false);
         u.onerror = () => setAitSpeaking(false);
       }
+      if (audioEl?.id === 'formAudio' && el('camStatus')) {
+        el('camStatus').textContent = 'Playing browser TTS preview (Demo mode).';
+      } else if (audioEl?.id !== 'buddyAudio') {
+        setStatus('Playing browser TTS preview (Demo mode).');
+      }
       window.speechSynthesis.speak(u);
     }
   } catch (err) {
+    if (myToken !== speakToken) return;
     if (audioEl?.id === 'formAudio' && el('camStatus')) {
       el('camStatus').textContent = `Audio error: ${err.message}`;
     } else if (audioEl?.id === 'buddyAudio') {
@@ -1009,7 +1072,7 @@ el('translateBtn').addEventListener('click', async () => {
   const targetLanguageCode = el('translateSelect').value;
   el('translateBtn').disabled = true;
   try {
-    const srcLang = state.currentLanguage && state.currentLanguage !== targetLanguageCode ? state.currentLanguage : 'hi-IN';
+    const srcLang = state.currentLanguage && state.currentLanguage !== targetLanguageCode ? state.currentLanguage : 'auto';
     const res = await fetch('/api/translate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1032,8 +1095,14 @@ el('translateBtn').addEventListener('click', async () => {
 
 // Simple mic recorder reusable for Dashboard + Buddy
 let activeRecorder = null;
+let micAborted = false;
+let micUploading = false;
 function attachMic(btn, onTranscript, onStatus, endpoint = '/api/voice-log') {
   btn.addEventListener('click', async () => {
+    if (micUploading) {
+      onStatus?.('Still transcribing previous clip…');
+      return;
+    }
     if (activeRecorder) {
       activeRecorder.stop();
       return;
@@ -1043,6 +1112,7 @@ function attachMic(btn, onTranscript, onStatus, endpoint = '/api/voice-log') {
       return;
     }
     try {
+      micAborted = false;
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
       const rec = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
@@ -1054,20 +1124,25 @@ function attachMic(btn, onTranscript, onStatus, endpoint = '/api/voice-log') {
       rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       rec.onerror = () => {
         activeRecorder = null;
+        micAborted = false;
         btn.classList.remove('mic-recording');
         btn.setAttribute('aria-pressed', 'false');
         stream.getTracks().forEach((t) => t.stop());
         onStatus?.('Microphone error — please try again.');
       };
       rec.onstop = async () => {
+        const wasAborted = micAborted;
+        micAborted = false;
         activeRecorder = null;
         btn.classList.remove('mic-recording');
         btn.setAttribute('aria-pressed', 'false');
         stream.getTracks().forEach((t) => t.stop());
+        if (wasAborted) return;
         if (!chunks.length) {
           onStatus?.('No audio captured — hold or speak a bit longer.');
           return;
         }
+        micUploading = true;
         onStatus?.('Transcribing voice…');
         try {
           const audioBase64 = await blobToBase64(new Blob(chunks, { type: rec.mimeType || 'audio/webm' }));
@@ -1085,6 +1160,8 @@ function attachMic(btn, onTranscript, onStatus, endpoint = '/api/voice-log') {
           }
         } catch (err) {
           onStatus?.(`Mic error: ${err.message}`);
+        } finally {
+          micUploading = false;
         }
       };
       rec.start();
@@ -1104,7 +1181,7 @@ attachMic(
     renderCoach(data.coach);
     renderReadiness(data.readiness);
     saveLog({ date: getTodayKey(), text: transcript, languageCode: state.currentLanguage, recommendation: data.readiness?.recommendation, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
-    setStatus('Voice log analyzed!');
+    setStatus(data.coach ? 'Voice log analyzed!' : 'Transcribed — coach note temporarily unavailable.');
   },
   setStatus,
   '/api/voice-log'
@@ -1170,16 +1247,20 @@ function setStageMode(mode) {
   const hint = el('poseOverlayHint');
   const hudTop = el('hudTop');
 
+  const dragHint = document.querySelector('.stage-drag-hint');
+
   if (mode === 'model3d') {
     stopCameraOrSim(true);
     if (frame) frame.classList.remove('hidden');
     if (cueBar) cueBar.classList.remove('hidden');
+    if (dragHint) dragHint.classList.remove('hidden');
     if (hint) hint.classList.add('hidden');
     if (hudTop) hudTop.classList.add('hidden');
     updateModel3D();
   } else {
     if (frame) frame.classList.add('hidden');
     if (cueBar) cueBar.classList.add('hidden');
+    if (dragHint) dragHint.classList.add('hidden');
     if (hudTop) hudTop.classList.remove('hidden');
     if (hint && !state.poseRunning && !state.simRunning) hint.classList.remove('hidden');
   }
@@ -1406,6 +1487,7 @@ el('startCamBtn').addEventListener('click', async () => {
     };
     loop();
   } catch (err) {
+    stopCameraOrSim();
     el('camStatus').textContent = `Camera/Pose unavailable (${err.message}). Click "Simulate Demo Set" to test the joint tracker!`;
   }
 });
@@ -1646,7 +1728,12 @@ async function sendBuddyMessage(message) {
 
 el('buddyForm').addEventListener('submit', (e) => {
   e.preventDefault();
-  sendBuddyMessage(el('buddyInput').value.trim());
+  const msg = el('buddyInput').value.trim();
+  if (!msg) {
+    el('buddyInput').placeholder = 'Type a question for Amit Bhai first…';
+    return;
+  }
+  sendBuddyMessage(msg);
 });
 
 document.querySelectorAll('.buddy-chip').forEach((c) => {
@@ -1785,19 +1872,12 @@ function buildSmoothPath(pts) {
 }
 
 function getWeightSeries() {
-  const base = Number(state.profile?.weightKg) || 70;
   const saved = readJSON(KEYS.weights, []);
-  if (saved.length >= 2) return saved.slice(-8);
-  const today = new Date();
-  const seeded = [];
-  const offsets = [1.1, 0.8, 0.9, 0.5, 0.3, 0];
-  for (let i = 0; i < offsets.length; i += 1) {
-    const d = new Date(today);
-    d.setDate(today.getDate() - (offsets.length - 1 - i) * 5);
-    seeded.push({ date: d.toISOString().slice(5, 10), kg: Number((base + offsets[i]).toFixed(1)) });
-  }
-  if (saved.length === 1) seeded[seeded.length - 1] = saved[0];
-  return seeded;
+  return Array.isArray(saved) ? saved.filter((d) => Number.isFinite(Number(d?.kg)) && Number(d.kg) > 0).slice(-8) : [];
+}
+
+function escapeSvgText(val) {
+  return String(val ?? '').replace(/[^\w\-/:. ]/g, '');
 }
 
 function renderAnalytics(range = currentAnalyticsRange) {
@@ -1816,12 +1896,11 @@ function renderAnalytics(range = currentAnalyticsRange) {
   const mult = range === 'day' ? 1 : range === 'month' ? 30 : 7;
   const targetKm = Number((goalKmDaily * mult).toFixed(1));
   const totalRunKm = runs.reduce((sum, r) => sum + Number(r.km || 0), 0);
-  const displayKm = totalRunKm > 0 ? totalRunKm : Number((goalKmDaily * (range === 'day' ? 0.65 : range === 'month' ? 16 : 4.2)).toFixed(1));
 
-  // 1. Update 3 circular progress rings
-  el('ringCardioVal').textContent = `${displayKm.toFixed(1)} / ${targetKm} km`;
-  el('ringCardioSub').textContent = totalRunKm > 0 ? `${runs.length} tracked run(s)` : 'Sample pace — log a run';
-  setRing('ringCardioArc', 'ringCardioPct', displayKm / Math.max(0.1, targetKm));
+  // 1. Update 3 circular progress rings (strictly real logged data)
+  el('ringCardioVal').textContent = `${totalRunKm.toFixed(1)} / ${targetKm} km`;
+  el('ringCardioSub').textContent = totalRunKm > 0 ? `${runs.length} tracked run(s)` : 'Log a run to track';
+  setRing('ringCardioArc', 'ringCardioPct', totalRunKm / Math.max(0.1, targetKm));
 
   const workoutGoal = range === 'day' ? 2 : range === 'month' ? 24 : 8;
   const workoutDone = logs.length + state.cameraSets;
@@ -1833,23 +1912,34 @@ function renderAnalytics(range = currentAnalyticsRange) {
   el('ringWaterSub').textContent = todayWaterL >= waterGoalL ? 'Goal hit today!' : `${Math.max(0, waterGoalL - todayWaterL).toFixed(2)} L left`;
   setRing('ringWaterArc', 'ringWaterPct', todayWaterL / Math.max(0.1, waterGoalL));
 
-  // 2. Dual Smooth Area Chart (Activity & Burn Trend)
-  const labels = range === 'day' ? ['6a', '9a', '12p', '3p', '6p', '9p'] : range === 'month' ? ['W1', 'W2', 'W3', 'W4'] : ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-  const baseAct = range === 'day' ? [45, 190, 120, 80, 260, 140] : range === 'month' ? [1850, 2240, 2080, 2490] : [260, 410, 330, 510, 390, 620, 480];
-  const baseCar = range === 'day' ? [30, 110, 60, 40, 180, 90] : range === 'month' ? [820, 1080, 940, 1220] : [140, 220, 160, 290, 210, 340, 260];
-  const boost = Math.min(260, workoutDone * 35 + Math.round(totalRunKm * 25));
-  baseAct[baseAct.length - 1] += boost;
-  baseCar[baseCar.length - 1] += Math.round(totalRunKm * 55);
+  // 2. Dual Smooth Area Chart (strictly real Activity & Cardio burn)
+  const dayNames = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  const todayDt = new Date();
+  const labels = [];
+  const realAct = [];
+  const realCar = [];
+  for (let i = 6; i >= 0; i -= 1) {
+    const dt = new Date(todayDt);
+    dt.setDate(todayDt.getDate() - i);
+    const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    const dayLogs = logs.filter((l) => l.date === key).length;
+    const dayKm = runs.filter((r) => r.date === key).reduce((s, r) => s + Number(r.km || 0), 0);
+    const cardioKcal = Math.round(dayKm * weight * 1.03);
+    const actKcal = cardioKcal + dayLogs * 120 + (i === 0 ? state.cameraSets * 45 : 0);
+    labels.push(dayNames[dt.getDay()]);
+    realCar.push(cardioKcal);
+    realAct.push(actKcal);
+  }
 
-  const avgBurn = Math.round(baseAct.reduce((a, b) => a + b, 0) / baseAct.length);
-  const isSample = runs.length === 0 && logs.length === 0;
-  el('trendStat').textContent = isSample ? `${avgBurn} kcal (sample)` : `${avgBurn} kcal avg`;
+  const totalBurn = realAct.reduce((a, b) => a + b, 0);
+  const avgBurn = Math.round(totalBurn / 7);
+  el('trendStat').textContent = totalBurn > 0 ? `${avgBurn} kcal/day avg` : '0 kcal · Log activity';
 
-  const maxY = Math.max(...baseAct, ...baseCar, 100) * 1.16;
   const W = 420, H = 170, padL = 16, padR = 16, padT = 16, padB = 28;
+  const maxY = Math.max(...realAct, ...realCar, 100) * 1.16;
   const stepX = (W - padL - padR) / Math.max(1, labels.length - 1);
-  const actPts = baseAct.map((v, i) => ({ x: padL + i * stepX, y: H - padB - (v / maxY) * (H - padT - padB) }));
-  const carPts = baseCar.map((v, i) => ({ x: padL + i * stepX, y: H - padB - (v / maxY) * (H - padT - padB) }));
+  const actPts = realAct.map((v, i) => ({ x: padL + i * stepX, y: H - padB - (v / maxY) * (H - padT - padB) }));
+  const carPts = realCar.map((v, i) => ({ x: padL + i * stepX, y: H - padB - (v / maxY) * (H - padT - padB) }));
   const actLine = buildSmoothPath(actPts);
   const carLine = buildSmoothPath(carPts);
   const actArea = `${actLine} L ${actPts[actPts.length - 1].x} ${H - padB} L ${actPts[0].x} ${H - padB} Z`;
@@ -1876,8 +1966,6 @@ function renderAnalytics(range = currentAnalyticsRange) {
   `;
 
   // 3. Rounded Pill Bar Chart (real 7-day Distance from saved runs)
-  const dayNames = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-  const todayDt = new Date();
   const dayKms = [];
   const dayLabelsReal = [];
   for (let i = 6; i >= 0; i -= 1) {
@@ -1909,12 +1997,12 @@ function renderAnalytics(range = currentAnalyticsRange) {
     }).join('')}
   `;
 
-  // 4. Activity Split Donut
-  const strengthN = Math.max(1, logs.filter((l) => !/dal|roti|paneer|idli|poha|egg|lunch|dinner|breakfast/i.test(l.text || '')).length + state.cameraSets);
-  const cardioN = Math.max(1, runs.length);
-  const dietN = Math.max(1, logs.filter((l) => /dal|roti|paneer|idli|poha|egg|lunch|dinner|breakfast/i.test(l.text || '')).length);
+  // 4. Activity Split Donut (strictly real counts — zero fake floor!)
+  const strengthN = logs.filter((l) => !/dal|roti|paneer|idli|poha|egg|lunch|dinner|breakfast/i.test(l.text || '')).length + state.cameraSets;
+  const cardioN = runs.length;
+  const dietN = logs.filter((l) => /dal|roti|paneer|idli|poha|egg|lunch|dinner|breakfast/i.test(l.text || '')).length;
   const totalN = strengthN + cardioN + dietN;
-  el('donutTotalStat').textContent = `${logs.length + state.cameraSets + runs.length} logged`;
+  el('donutTotalStat').textContent = `${totalN} logged`;
 
   const r = 48, c = 2 * Math.PI * r;
   const segs = [
@@ -1925,38 +2013,50 @@ function renderAnalytics(range = currentAnalyticsRange) {
   let offset = 0;
   el('activityDonutSvg').innerHTML = `
     <circle cx="70" cy="70" r="${r}" fill="none" stroke="#26262f" stroke-width="18"/>
-    ${segs.map((s) => {
+    ${totalN > 0 ? segs.filter((s) => s.val > 0).map((s) => {
       const len = (s.val / totalN) * c;
       const out = `<circle cx="70" cy="70" r="${r}" fill="none" stroke="${s.color}" stroke-width="18" stroke-dasharray="${len.toFixed(2)} ${(c - len).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 70 70)"/>`;
       offset += len;
       return out;
-    }).join('')}
+    }).join('') : ''}
     <text x="70" y="68" text-anchor="middle" fill="#fafafa" font-size="19" font-weight="800">${totalN}</text>
-    <text x="70" y="84" text-anchor="middle" fill="#a1a1aa" font-size="10" font-weight="700">MIX</text>
+    <text x="70" y="84" text-anchor="middle" fill="#a1a1aa" font-size="10" font-weight="700">${totalN > 0 ? 'MIX' : 'LOGGED'}</text>
   `;
   el('donutLegend').innerHTML = segs.map((s) => `
     <div class="legend-row">
       <span><i class="dot" style="background:${s.color}"></i>${s.label}</span>
-      <strong>${Math.round((s.val / totalN) * 100)}%</strong>
+      <strong>${totalN > 0 ? Math.round((s.val / totalN) * 100) : 0}%</strong>
     </div>
   `).join('');
 
-  // 5. Weight Trend Line Chart
+  // 5. Weight Trend Line Chart (strictly real logged weights)
   const wSeries = getWeightSeries();
-  const latest = wSeries[wSeries.length - 1].kg;
-  const delta = (latest - wSeries[0].kg).toFixed(1);
-  el('weightStat').textContent = `${latest} kg`;
-  el('weightDeltaChip').textContent = `${Number(delta) > 0 ? '+' : ''}${delta} kg trend`;
-  const wMin = Math.min(...wSeries.map((d) => d.kg)) - 0.8;
-  const wMax = Math.max(...wSeries.map((d) => d.kg)) + 0.8;
-  const wH = 132, wStep = (W - 44) / Math.max(1, wSeries.length - 1);
-  const wPts = wSeries.map((d, i) => ({ x: 22 + i * wStep, y: wH - 26 - ((d.kg - wMin) / Math.max(0.5, wMax - wMin)) * (wH - 46) }));
-  const wLine = buildSmoothPath(wPts);
-  el('weightLineSvg').innerHTML = `
-    <path d="${wLine}" fill="none" stroke="#fafafa" stroke-width="2.6" stroke-linecap="round"/>
-    ${wPts.map((pt, i) => `<circle cx="${pt.x}" cy="${pt.y}" r="${i === wPts.length - 1 ? 5 : 3}" fill="#e11d2e" stroke="#09090b" stroke-width="2"/>
-      <text x="${pt.x}" y="${wH - 8}" text-anchor="middle" fill="#a1a1aa" font-size="10" font-weight="600">${wSeries[i].date}</text>`).join('')}
-  `;
+  const wH = 132;
+  if (wSeries.length === 0) {
+    el('weightStat').textContent = state.profile?.weightKg ? `${state.profile.weightKg} kg` : '—';
+    el('weightDeltaChip').textContent = 'Log weight to track';
+    el('weightLineSvg').innerHTML = `<line x1="22" y1="${wH / 2}" x2="${W - 22}" y2="${wH / 2}" stroke="rgba(255,255,255,0.12)" stroke-dasharray="4,4"/><text x="${W / 2}" y="${wH / 2 - 8}" text-anchor="middle" fill="#a1a1aa" font-size="11" font-weight="600">No weigh-ins logged yet</text>`;
+  } else {
+    const latest = wSeries[wSeries.length - 1].kg;
+    el('weightStat').textContent = `${latest} kg`;
+    if (wSeries.length === 1) {
+      el('weightDeltaChip').textContent = 'Log 1 more for trend';
+      el('weightLineSvg').innerHTML = `<circle cx="${W / 2}" cy="${wH / 2}" r="5" fill="#e11d2e" stroke="#09090b" stroke-width="2"/><text x="${W / 2}" y="${wH - 12}" text-anchor="middle" fill="#a1a1aa" font-size="10" font-weight="600">${escapeSvgText(wSeries[0].date)}</text>`;
+    } else {
+      const delta = (latest - wSeries[0].kg).toFixed(1);
+      el('weightDeltaChip').textContent = `${Number(delta) > 0 ? '+' : ''}${delta} kg trend`;
+      const wMin = Math.min(...wSeries.map((d) => d.kg)) - 0.8;
+      const wMax = Math.max(...wSeries.map((d) => d.kg)) + 0.8;
+      const wStep = (W - 44) / Math.max(1, wSeries.length - 1);
+      const wPts = wSeries.map((d, i) => ({ x: 22 + i * wStep, y: wH - 26 - ((d.kg - wMin) / Math.max(0.5, wMax - wMin)) * (wH - 46) }));
+      const wLine = buildSmoothPath(wPts);
+      el('weightLineSvg').innerHTML = `
+        <path d="${wLine}" fill="none" stroke="#fafafa" stroke-width="2.6" stroke-linecap="round"/>
+        ${wPts.map((pt, i) => `<circle cx="${pt.x}" cy="${pt.y}" r="${i === wPts.length - 1 ? 5 : 3}" fill="#e11d2e" stroke="#09090b" stroke-width="2"/>
+          <text x="${pt.x}" y="${wH - 8}" text-anchor="middle" fill="#a1a1aa" font-size="10" font-weight="600">${escapeSvgText(wSeries[i].date)}</text>`).join('')}
+      `;
+    }
+  }
 }
 
 document.querySelectorAll('[data-range]').forEach((btn) => {
@@ -1970,7 +2070,10 @@ document.querySelectorAll('[data-range]').forEach((btn) => {
 el('quickWeightForm')?.addEventListener('submit', (e) => {
   e.preventDefault();
   const kg = Number(el('quickWeightInput').value);
-  if (!kg) return;
+  if (!Number.isFinite(kg) || kg < 25 || kg > 250) {
+    el('weightDeltaChip').textContent = 'Enter 25–250 kg';
+    return;
+  }
   const list = readJSON(KEYS.weights, []);
   list.push({ date: new Date().toISOString().slice(5, 10), kg: Number(kg.toFixed(1)) });
   writeJSON(KEYS.weights, list.slice(-12));
@@ -2160,17 +2263,12 @@ function renderRunRoute(coords, totalKm = 5.0, title = 'Sample 5K City Loop', ac
 
   const elevSvg = el('runElevSvg');
   if (elevSvg) {
-    const samples = [38, 32, 24, 18, 22, 16, 26, 34, 42, 36, 28, 34];
-    const ptsStr = samples.map((v, i) => `${(i / (samples.length - 1)) * 280},${v + 24}`).join(' ');
-    elevSvg.innerHTML = `
-      <defs>
-        <linearGradient id="elevFill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#e11d2e" stop-opacity="0.34" />
-          <stop offset="100%" stop-color="#e11d2e" stop-opacity="0.02" />
-        </linearGradient>
-      </defs>
-      <polygon points="0,94 ${ptsStr} 280,94" fill="url(#elevFill)" />
-      <polyline points="${ptsStr}" fill="none" stroke="#e11d2e" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />`;
+    const isRealGps = Array.isArray(coords) && coords.length >= 2 && isGeo;
+    if (isRealGps) {
+      elevSvg.innerHTML = `<line x1="0" y1="60" x2="280" y2="60" stroke="#e11d2e" stroke-width="2" stroke-dasharray="4,4" opacity="0.65"/><text x="140" y="48" text-anchor="middle" fill="#a1a1aa" font-size="10" font-weight="600">GPS altitude unavailable on browser sensor</text>`;
+    } else {
+      elevSvg.innerHTML = `<line x1="0" y1="60" x2="280" y2="60" stroke="#52525b" stroke-width="2" stroke-dasharray="4,4"/><text x="140" y="48" text-anchor="middle" fill="#a1a1aa" font-size="10" font-weight="600">Start a GPS run to record route</text>`;
+    }
   }
 
   const splitsEl = el('runSplitChips');
@@ -2377,8 +2475,7 @@ function computeMuscleStats(prs, logs, runs) {
     rank,
     score,
     thisWeekMuscles: Array.from(thisWeekSet),
-    lastWeekMuscles: Array.from(lastWeekSet),
-    hasRealLastWeek
+    lastWeekMuscles: Array.from(lastWeekSet)
   };
 }
 
@@ -2407,7 +2504,8 @@ function renderProfileDashboard() {
   if (el('profTotalWorkouts')) el('profTotalWorkouts').textContent = logs.length + state.cameraSets;
   if (el('profTotalKm')) el('profTotalKm').textContent = totalKm.toFixed(1);
   if (el('profTotalSets')) el('profTotalSets').textContent = state.cameraSets;
-  if (el('profStreak')) el('profStreak').textContent = `${Math.max(1, new Set([...logs.map((l) => l.date || getTodayKey()), ...runs.map((r) => r.date)]).size)}d`;
+  const uniqueDays = new Set([...logs.map((l) => l.date || getTodayKey()), ...runs.map((r) => r.date)]).size;
+  if (el('profStreak')) el('profStreak').textContent = `${uniqueDays}d`;
 
   const longest = runs.reduce((m, r) => Math.max(m, Number(r.km || 0)), 0);
   const paces = runs.map((r) => Number(r.pace)).filter((n) => Number.isFinite(n) && n > 0);
@@ -2423,6 +2521,11 @@ function renderProfileDashboard() {
     if (el('prBestRepsEx')) el('prBestRepsEx').textContent = byReps[0];
     if (el('prTopExercise')) el('prTopExercise').textContent = bySets[0];
     if (el('prTopExSub')) el('prTopExSub').textContent = `${bySets[1].sets} set${bySets[1].sets === 1 ? '' : 's'} tracked`;
+  } else {
+    if (el('prBestReps')) el('prBestReps').textContent = '0';
+    if (el('prBestRepsEx')) el('prBestRepsEx').textContent = 'no sets yet';
+    if (el('prTopExercise')) el('prTopExercise').textContent = '—';
+    if (el('prTopExSub')) el('prTopExSub').textContent = 'no sets tracked yet';
   }
 
   // Muscle Rank & Trained Areas Heatmaps
@@ -2604,7 +2707,10 @@ el('manualRunForm')?.addEventListener('submit', (e) => {
   const km = Number(el('manualKmInput').value);
   const mins = Number(el('manualMinInput').value);
   const feel = el('manualRunFeel').value;
-  if (!km || !mins) return;
+  if (!Number.isFinite(km) || km <= 0 || km > 200 || !Number.isFinite(mins) || mins <= 0 || mins > 1440) {
+    if (el('runGpsStatus')) el('runGpsStatus').textContent = 'Enter valid distance (0.1–200 km) & time (1–1440 min).';
+    return;
+  }
   saveRunEntry(km, mins, feel);
   el('manualKmInput').value = '';
   el('manualMinInput').value = '';
@@ -2740,7 +2846,7 @@ async function init() {
   renderRunRoute(
     latestRun?.coords || DEMO_5K_LOOP,
     latestRun?.km || 5.0,
-    latestRun ? `Latest Run · ${latestRun.km} km` : '5K City Park Loop (Preview)',
+    latestRun?.coords?.length >= 2 ? `Latest Run · ${latestRun.km} km` : '5K City Park Loop (Preview)',
     latestRun?.pace || null
   );
   renderExercises();
@@ -2786,6 +2892,7 @@ window.addEventListener('beforeunload', () => {
   }
   clearInterval(runTimerId);
   if (activeRecorder) {
+    micAborted = true;
     try { activeRecorder.stop(); } catch {}
   }
 });
