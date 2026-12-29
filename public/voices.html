@@ -9,9 +9,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=21" />
+  <link rel="stylesheet" href="/styles.css?v=22" />
   <style>
-    .vs-container { max-width: 1180px; margin: 0 auto; padding: 1.5rem 1.35rem 7.5rem; }
+    .vs-container { max-width: 1180px; margin: 0 auto; padding: 1.5rem 1.35rem 8.5rem; }
     .hero-strip { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1rem; margin-bottom: 1.2rem; }
     .hero-strip h1 { margin: 0.2rem 0 0.3rem; font-family: var(--font-display); font-size: clamp(1.7rem, 3vw, 2.2rem); font-weight: 700; letter-spacing: -0.03em; }
     .origin-note {
@@ -43,7 +43,8 @@
     .status-line.error { color: #fda4af; font-weight: 600; }
     .status-line.ok { color: #86efac; font-weight: 600; }
     .filter-bar { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; margin: 1.35rem 0 1rem; }
-    .search-box { max-width: 310px; background: var(--surface-2); color: var(--ink); border: 1px solid var(--border-strong); border-radius: var(--r-pill); padding: 0.56rem 1.05rem; font-size: 0.82rem; }
+    .search-box { flex: 1 1 260px; max-width: 320px; width: 100%; background: var(--surface-2); color: var(--ink); border: 1px solid var(--border-strong); border-radius: var(--r-pill); padding: 0.56rem 1.05rem; font-size: 0.82rem; }
+    .vs-footer { padding-bottom: 7.5rem; }
     .voices-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(272px, 1fr)); gap: 0.9rem; }
     .voice-card {
       background: var(--surface-1); border-radius: var(--r-lg); padding: 1.1rem 1.15rem;
@@ -65,7 +66,7 @@
     .pick-badge.top { background: rgba(225, 29, 46, 0.24); color: #fda4af; }
     .voice-sub { font-size: 0.78rem; font-weight: 600; color: var(--ink-secondary); margin-top: 0.08rem; }
     .voice-vibe { font-size: 0.76rem; color: var(--muted); margin: 0; line-height: 1.42; }
-    .voice-id { font-size: 0.68rem; color: #8f8f99; font-family: var(--font-mono); word-break: break-all; }
+    .voice-id { font-size: 0.68rem; color: #8f8f99; font-family: var(--font-mono); overflow-wrap: anywhere; }
     .eq { display: inline-flex; align-items: flex-end; gap: 2.5px; height: 18px; margin-left: auto; opacity: 0; transition: opacity 0.2s; }
     .voice-card.playing .eq { opacity: 1; }
     .eq i { display: block; width: 3px; border-radius: 3px; background: var(--positive); height: 10px; }
@@ -93,17 +94,20 @@
     .sticky-meta { min-width: 170px; max-width: 240px; flex-shrink: 0; }
     .sticky-meta strong { display: block; font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sticky-meta span { font-size: 0.7rem; color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .sticky-player audio { flex: 1; min-width: 180px; height: 36px; filter: invert(0.92) hue-rotate(180deg); opacity: 0.88; }
-    .vs-brand-badge { font-size: 0.72rem; font-weight: 600; color: var(--ink-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 230px; }
+    .sticky-player audio { flex: 1; min-width: 180px; height: 36px; color-scheme: dark; border-radius: 999px; }
+    .vs-brand-badge { font-size: 0.72rem; font-weight: 600; color: var(--ink-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
     @media (max-width: 900px) {
       .picks-grid, .controls-grid { grid-template-columns: 1fr; }
-      .search-box { max-width: 100%; }
+      .filter-bar .segmented { width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+      .filter-bar .seg-btn { flex-shrink: 0; white-space: nowrap; }
+      .search-box { max-width: none; width: 100%; }
       .vs-brand-badge { display: none; }
       .sticky-player { flex-wrap: wrap; gap: 0.55rem; padding: 0.72rem 0.85rem; border-radius: var(--r-lg); }
       .sticky-meta { min-width: 0; max-width: none; width: 100%; }
       .sticky-player audio { min-width: 0; width: 100%; }
       .sticky-player .btn { width: 100%; min-height: 40px; }
-      .vs-container { padding-bottom: 13.5rem; }
+      .vs-container { padding-bottom: 14rem; }
+      .vs-footer { padding-bottom: 14.5rem; }
     }
   </style>
 </head>
@@ -211,7 +215,7 @@
     <a href="/" id="doneLink" class="btn btn-primary">Done · Use Coach Voice</a>
   </div>
 
-  <footer class="footer">
+  <footer class="footer vs-footer">
     <strong>AKHADA</strong> · Your Personal Gym &amp; Fitness Companion · <a href="/" style="color:var(--crimson-bright);text-decoration:none;font-weight:700;">Back to App</a>
   </footer>
 
