@@ -102,7 +102,7 @@ const NON_HINDI_INDIC_CODES = new Set([
   'ta-IN', 'te-IN', 'kn-IN', 'ml-IN', 'mr-IN', 'bn-IN', 'gu-IN', 'pa-IN', 'od-IN'
 ]);
 
-async function fetchWithRetry(url, options, { timeoutMs = 20000, retries = 1 } = {}) {
+async function fetchWithRetry(url, options, { timeoutMs = 14000, retries = 1 } = {}) {
   let lastErr;
   for (let attempt = 0; attempt <= retries; attempt += 1) {
     try {
@@ -110,15 +110,17 @@ async function fetchWithRetry(url, options, { timeoutMs = 20000, retries = 1 } =
         ...options,
         signal: AbortSignal.timeout(timeoutMs)
       });
-      if ((response.status === 429 || response.status >= 500) && attempt < retries) {
-        await new Promise((r) => setTimeout(r, 400));
+      // Only retry transient 5xx server errors (never 429 to avoid credit/rate amplification)
+      if (response.status >= 500 && attempt < retries) {
+        await response.body?.cancel().catch(() => {});
+        await new Promise((r) => setTimeout(r, 350));
         continue;
       }
       return response;
     } catch (err) {
       lastErr = err;
       if (attempt < retries) {
-        await new Promise((r) => setTimeout(r, 400));
+        await new Promise((r) => setTimeout(r, 350));
         continue;
       }
     }
@@ -244,6 +246,7 @@ export async function generatePersonalizedPlan({ profile, languageCode = 'hi-IN'
     },
     body: JSON.stringify({
       model: 'sarvam-105b',
+      reasoning_effort: null,
       max_tokens: 1400,
       temperature: 0.4,
       messages: [
@@ -325,7 +328,8 @@ export async function analyzeFormSetWithSarvam({ exercise, workoutMode, reps, du
       },
       body: JSON.stringify({
         model: 'sarvam-105b',
-        max_tokens: 520,
+        reasoning_effort: null,
+        max_tokens: 450,
         temperature: 0.65,
         messages: [
           { role: 'system', content: 'You are Amit Bhai, a strict, no-excuses Indian strength coach speaking in sharp Hinglish. Zero sugarcoating, disciplined tough love, never abusive, always safety-first on injury risk. Always write complete sentences.' },
@@ -403,7 +407,8 @@ export async function buddyChatHinglish({ message, mood = 'strict', profile = {}
     },
     body: JSON.stringify({
       model: 'sarvam-105b',
-      max_tokens: 420,
+      reasoning_effort: null,
+      max_tokens: 380,
       temperature: 0.65,
       messages: [
         { role: 'system', content: systemPrompt },
@@ -466,7 +471,8 @@ export async function coachWithSarvam105B({ message, languageCode = 'hi-IN', his
     },
     body: JSON.stringify({
       model: 'sarvam-105b',
-      max_tokens: 520,
+      reasoning_effort: null,
+      max_tokens: 450,
       temperature: 0.65,
       messages: [
         { role: 'system', content: systemPrompt },
@@ -561,7 +567,7 @@ export async function transcribeWithSaaras({ audioBuffer, mimeType = 'audio/webm
   formData.append('file', blob, filename);
   formData.append('model', 'saaras:v4');
   formData.append('language_code', lang.code);
-  formData.append('mode', 'transcribe');
+  formData.append('mode', 'codemix');
 
   const response = await fetchWithRetry(`${SARVAM_BASE_URL}/speech-to-text`, {
     method: 'POST',
@@ -573,7 +579,9 @@ export async function transcribeWithSaaras({ audioBuffer, mimeType = 'audio/webm
 
   if (!response.ok) {
     const errText = await response.text().catch(() => '');
-    throw new Error(`Saaras STT API error (${response.status}): ${errText.slice(0, 240)}`);
+    const err = new Error(`Saaras STT API error (${response.status}): ${errText.slice(0, 240)}`);
+    if (response.status === 400 || response.status === 422) err.statusCode = 400;
+    throw err;
   }
 
   const data = await response.json();
@@ -657,7 +665,7 @@ export function prepareTtsInput(rawText, requestedLangCode = 'hi-IN') {
   const seen = new Set();
   const words = cleaned.toLowerCase().match(/[a-z]+/g) || [];
   for (const w of words) {
-    if (ROMAN_HINDI_TO_DEVANAGARI[w] && !AMBIGUOUS_EN_WORDS.has(w) && !seen.has(w)) {
+    if (Object.hasOwn(ROMAN_HINDI_TO_DEVANAGARI, w) && !AMBIGUOUS_EN_WORDS.has(w) && !seen.has(w)) {
       seen.add(w);
       hindiHits += 1;
     }
@@ -665,8 +673,8 @@ export function prepareTtsInput(rawText, requestedLangCode = 'hi-IN') {
 
   if (hindiHits >= 2) {
     const mapped = cleaned.replace(/\b([A-Za-z]+)\b/g, (match) => {
-      const dev = ROMAN_HINDI_TO_DEVANAGARI[match.toLowerCase()];
-      return dev || match;
+      const k = match.toLowerCase();
+      return Object.hasOwn(ROMAN_HINDI_TO_DEVANAGARI, k) ? ROMAN_HINDI_TO_DEVANAGARI[k] : match;
     });
     return { text: mapped, languageCode: 'hi-IN' };
   }
@@ -681,7 +689,7 @@ export async function speakWithBulbul({ text, languageCode = 'hi-IN', speaker, p
   const selectedSpeaker = speaker || 'ashwin_en_sports_energetic';
   const selectedModel = model || (selectedSpeaker.includes('_') ? 'bulbul:v4-flash' : 'bulbul:v3');
   const safePace = Math.min(1.4, Math.max(0.7, Number.isFinite(Number(pace)) ? Number(pace) : 0.98));
-  const safeTemp = Math.min(1.2, Math.max(0.1, Number.isFinite(Number(temperature)) ? Number(temperature) : 0.65));
+  const safeTemp = Math.min(1.0, Math.max(0.1, Number.isFinite(Number(temperature)) ? Number(temperature) : 0.65));
   const prepared = prepareTtsInput(text, lang.code);
 
   if (!apiKey) {
@@ -768,6 +776,7 @@ export async function translateWithMayura({ input, sourceLanguageCode = 'auto', 
       'Content-Type': 'application/json'
     },
     body: JSON.stringify({
+      model: 'mayura:v1',
       input: cleanInput,
       source_language_code: sourceLanguageCode || 'auto',
       target_language_code: targetLang.code,

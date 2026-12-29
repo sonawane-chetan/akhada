@@ -68,10 +68,15 @@ const ALLOWED_ORIGINS = new Set([
   'https://akhada.code-host.online'
 ]);
 
+const ALLOWED_AUDIO_MIMES = new Set([
+  'audio/webm', 'audio/wav', 'audio/x-wav', 'audio/mp4', 'audio/m4a', 'audio/x-m4a', 'audio/mpeg', 'audio/ogg'
+]);
+
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'X-Frame-Options': 'SAMEORIGIN'
+  'X-Frame-Options': 'SAMEORIGIN',
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains'
 };
 
 const ipRateBuckets = new Map();
@@ -86,10 +91,13 @@ function checkRateLimit(ip) {
   }
   fresh.push(now);
   ipRateBuckets.set(ip, fresh);
-  // Periodic light cleanup so map stays bounded
   if (ipRateBuckets.size > 500) {
     for (const [k, times] of ipRateBuckets.entries()) {
       if (!times.length || now - times[times.length - 1] > RATE_LIMIT_WINDOW_MS) ipRateBuckets.delete(k);
+    }
+    while (ipRateBuckets.size > 1000) {
+      const oldestKey = ipRateBuckets.keys().next().value;
+      ipRateBuckets.delete(oldestKey);
     }
   }
   return { allowed: true, retryAfterSec: 0 };
@@ -97,7 +105,6 @@ function checkRateLimit(ip) {
 
 function getCorsHeaders(req) {
   const origin = req.headers.origin;
-  const host = req.headers.host || '';
   const headers = {
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
@@ -107,14 +114,24 @@ function getCorsHeaders(req) {
   try {
     const u = new URL(origin);
     const isLocal = u.hostname === 'localhost' || u.hostname === '127.0.0.1';
-    const isSameHost = u.host === host;
-    if (ALLOWED_ORIGINS.has(origin) || isLocal || isSameHost) {
+    if (ALLOWED_ORIGINS.has(origin) || isLocal) {
       headers['Access-Control-Allow-Origin'] = origin;
     }
   } catch {
     // ignore malformed Origin header
   }
   return headers;
+}
+
+function validateAudioPayload(body) {
+  const raw = String(body.audioBase64 || '').replace(/\s+/g, '');
+  if (!raw) return { error: 'No audio data provided.' };
+  if (!/^[A-Za-z0-9+/=]+$/.test(raw)) return { error: 'Invalid base64 audio payload.' };
+  const baseMime = String(body.mimeType || 'audio/webm').split(';')[0].trim().toLowerCase();
+  const mimeType = ALLOWED_AUDIO_MIMES.has(baseMime) ? baseMime : 'audio/webm';
+  const audioBuffer = Buffer.from(raw, 'base64');
+  if (!audioBuffer.length) return { error: 'Empty audio buffer.' };
+  return { audioBuffer, mimeType };
 }
 
 function sendJson(req, res, statusCode, payload, extraHeaders = {}) {
@@ -227,6 +244,10 @@ export function createAppServer() {
       }
 
       if (req.method === 'POST' && pathname.startsWith('/api/')) {
+        const ct = String(req.headers['content-type'] || '').toLowerCase();
+        if (!ct.includes('application/json')) {
+          return sendJson(req, res, 415, { ok: false, error: 'Content-Type must be application/json.' });
+        }
         const limit = checkRateLimit(getClientIp(req));
         if (!limit.allowed) {
           return sendJson(
@@ -307,18 +328,13 @@ export function createAppServer() {
 
       if (req.method === 'POST' && pathname === '/api/transcribe') {
         const body = await readJsonBody(req, MAX_AUDIO_BODY_BYTES);
-        const audioBase64 = String(body.audioBase64 || '').trim();
-        const mimeType = String(body.mimeType || 'audio/webm').slice(0, 64);
+        const parsed = validateAudioPayload(body);
+        if (parsed.error) return sendJson(req, res, 400, { ok: false, error: parsed.error });
         const languageCode = String(body.languageCode || 'hi-IN');
-
-        if (!audioBase64) {
-          return sendJson(req, res, 400, { ok: false, error: 'No audio data provided.' });
-        }
-        const audioBuffer = Buffer.from(audioBase64, 'base64');
-        const ext = mimeType.includes('wav') ? 'wav' : mimeType.includes('mp4') ? 'm4a' : 'webm';
+        const ext = parsed.mimeType.includes('wav') ? 'wav' : parsed.mimeType.includes('mp4') || parsed.mimeType.includes('m4a') ? 'm4a' : 'webm';
         const stt = await transcribeWithSaaras({
-          audioBuffer,
-          mimeType,
+          audioBuffer: parsed.audioBuffer,
+          mimeType: parsed.mimeType,
           filename: `akhada-msg.${ext}`,
           languageCode
         });
@@ -327,19 +343,13 @@ export function createAppServer() {
 
       if (req.method === 'POST' && pathname === '/api/voice-log') {
         const body = await readJsonBody(req, MAX_AUDIO_BODY_BYTES);
-        const audioBase64 = String(body.audioBase64 || '').trim();
-        const mimeType = String(body.mimeType || 'audio/webm').slice(0, 64);
+        const parsed = validateAudioPayload(body);
+        if (parsed.error) return sendJson(req, res, 400, { ok: false, error: parsed.error });
         const languageCode = String(body.languageCode || 'hi-IN');
-
-        if (!audioBase64) {
-          return sendJson(req, res, 400, { ok: false, error: 'No audio data provided.' });
-        }
-
-        const audioBuffer = Buffer.from(audioBase64, 'base64');
-        const ext = mimeType.includes('wav') ? 'wav' : mimeType.includes('mp4') ? 'm4a' : 'webm';
+        const ext = parsed.mimeType.includes('wav') ? 'wav' : parsed.mimeType.includes('mp4') || parsed.mimeType.includes('m4a') ? 'm4a' : 'webm';
         const stt = await transcribeWithSaaras({
-          audioBuffer,
-          mimeType,
+          audioBuffer: parsed.audioBuffer,
+          mimeType: parsed.mimeType,
           filename: `akhada-log.${ext}`,
           languageCode
         });
@@ -373,13 +383,14 @@ export function createAppServer() {
         const rawSpeaker = body.speaker ? String(body.speaker) : undefined;
         const safeSpeaker = rawSpeaker && ALLOWED_SPEAKERS.has(rawSpeaker) ? rawSpeaker : 'ashwin_en_sports_energetic';
         const safeModel = body.model === 'bulbul:v3' || body.model === 'bulbul:v4-flash' ? body.model : undefined;
+        const rawPace = body.pace !== undefined && body.pace !== null ? Number(body.pace) : 0.98;
         const speech = await speakWithBulbul({
           text,
           languageCode: String(body.languageCode || 'hi-IN'),
           speaker: safeSpeaker,
           model: safeModel,
-          pace: body.pace !== undefined ? Number(body.pace) : 0.98,
-          temperature: body.temperature !== undefined ? Number(body.temperature) : undefined
+          pace: Number.isFinite(rawPace) ? rawPace : 0.98,
+          temperature: body.temperature !== undefined && body.temperature !== null ? Number(body.temperature) : undefined
         });
         return sendJson(req, res, 200, { ok: true, speech });
       }
@@ -387,6 +398,15 @@ export function createAppServer() {
       if (req.method === 'POST' && pathname === '/api/plan') {
         const body = await readJsonBody(req, MAX_TEXT_BODY_BYTES);
         const profile = body.profile && typeof body.profile === 'object' ? body.profile : {};
+        if (profile.weightKg !== undefined && (Number(profile.weightKg) < 25 || Number(profile.weightKg) > 250 || !Number.isFinite(Number(profile.weightKg)))) {
+          return sendJson(req, res, 400, { ok: false, error: 'Weight must be between 25 and 250 kg.' });
+        }
+        if (profile.heightCm !== undefined && (Number(profile.heightCm) < 100 || Number(profile.heightCm) > 240 || !Number.isFinite(Number(profile.heightCm)))) {
+          return sendJson(req, res, 400, { ok: false, error: 'Height must be between 100 and 240 cm.' });
+        }
+        if (profile.age !== undefined && (Number(profile.age) < 10 || Number(profile.age) > 100 || !Number.isFinite(Number(profile.age)))) {
+          return sendJson(req, res, 400, { ok: false, error: 'Age must be between 10 and 100.' });
+        }
         const languageCode = String(body.languageCode || profile.languageCode || 'hi-IN');
         const plan = await generatePersonalizedPlan({ profile, languageCode });
         return sendJson(req, res, 200, { ok: true, plan });
@@ -459,7 +479,7 @@ const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === __filen
 if (isDirectRun) {
   const PORT = Number(process.env.PORT) || 3000;
   const server = createAppServer();
-  server.requestTimeout = 35000;
+  server.requestTimeout = 40000;
   server.listen(PORT, '0.0.0.0', () => {
     const modeLabel = isLiveMode() ? 'LIVE (Sarvam API Key detected)' : 'DEMO (Set SARVAM_API_KEY in .env for live API calls)';
     console.log(`Akhada running at http://localhost:${PORT} — Mode: ${modeLabel}`);

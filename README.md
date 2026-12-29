@@ -13,7 +13,7 @@ Built for the **Sarvam Year-End Hackathon (Resolution 02: Hit the Gym)**.
 
 ## Screenshots
 
-| Dashboard & Health Essentials | Fitness Analytics | 22-Exercise Form Check |
+| Dashboard & Health Essentials | Fitness Analytics | 32-Exercise Form Check |
 | :---: | :---: | :---: |
 | ![Akhada Dashboard](docs/dashboard.png) | ![Akhada Fitness Analytics](docs/analytics.png) | ![Akhada Form Check](docs/formcheck.png) |
 
@@ -28,7 +28,7 @@ Most fitness apps are English-only and expect Western diets like chicken and bro
    - Preserves explicitly selected non-Hindi Indian languages (`ta-IN`, `te-IN`, `kn-IN`, `ml-IN`, `mr-IN`, `bn-IN`, `gu-IN`, `pa-IN`, `od-IN`) even for Romanized text.
    - Pure English text automatically routes to **`en-IN`** (never corrupted by Hindi phonetics).
    - Romanized Hinglish maps Hindi words (`सुन`, `बहाने`, `बंद`, `कर`, `सीधी`, `रख`, `निकाल`, `अभी`, etc.) to Devanagari while preserving English gym terms (`Back`, `core`, `tight`, `clean`, `reps`).
-3. **32-Exercise Form Check + Interactive 3D Sketchfab Models** — Toggle between **3D Model Guide** (interactive animated Sketchfab WebGL models across all **12 Gym, 10 Home & 10 Sports drills** including Cricket, Kabaddi, Football, Wrestling, Basketball & Badminton) and **Live Camera & Pose** (MediaPipe Pose Landmarker with 3D-shaded mannequin, joint angles, raw `(x, y)` drawer, **Simulate Demo Set** fallback, and parallel **Sarvam 105B + Prism** injury analysis).
+3. **32-Exercise Form Check + Interactive 3D Sketchfab Models** — Toggle between **3D Model Guide** (26 unique animated Sketchfab WebGL models mapped across all **12 Gym, 10 Home & 10 Sports drills** including Cricket, Kabaddi, Football, Wrestling, Basketball & Badminton) and **Live Camera & Pose** (MediaPipe Pose Landmarker with 3D-shaded mannequin, joint angles, raw `(x, y)` drawer, **Simulate Demo Set** fallback, and parallel **Sarvam 105B + Prism** injury analysis).
 4. **Grouped Desi Meal Tracker & Fit/Diet Plans** — Screenshot-inspired dark meal tracker (`Yesterday / Today / Tomorrow`) with colored meal categories (`Breakfast`, `Lunch`, `Dinner`, `Snacks`), inline Desi dish thumbnails, color-coded `P / C / F / fibre` macros, live `− / qty / +` serving steppers, inline `+ Add` drawer with quick Desi presets, and weighted calorie/macro splits generated from your Profile (**Gym / Home / Sports**).
 5. **Cardio, Strava-Style Route Map & Health Essentials** — Live browser GPS (`Haversine` distance) + indoor timer fallback, personalized daily km goal, interactive route trace with elevation profile & accurate `m:ss` km splits, BMI/max HR/BMR health strip, and `+250ml` hydration tracker.
 6. **Athlete Profile — Muscle Rank Heatmap & PRs** — Front + Back anatomical SVG silhouettes showing **Your Level (`Wood → Bronze → Silver → Gold → Crimson`)** and **Trained Areas (`This Week / Last Week`)**, plus ranked **Best Runs** and **Best Sets Done** cards.
@@ -113,7 +113,7 @@ node --test tests/akhada.test.js
 What is verified:
 - **Catalogs:** All 10 Indian languages + `en-IN`, all 5 Sarvam products, 23 `bulbul:v4-flash` coach personas, and 37 classic `bulbul:v3` voices.
 - **Pronunciation Router:** Gym shorthand expansion, pure English auto-routing to `en-IN` (with ambiguous-word guard), Devanagari mapping for Romanized Hinglish, and Indic script preservation.
-- **22-Exercise Pose Engine:** Every single gym & home exercise generates valid landmark frames (indices `0–28`) and finite joint angles across motion phases (`t = 0, 0.5, 1.0`).
+- **32-Exercise Pose Engine:** Every single gym, home & sports exercise generates valid landmark frames (indices `0–28`) and finite joint angles across motion phases (`t = 0, 0.5, 1.0`).
 - **HTTP API & Views:** `/api/health`, `/api/languages`, `/api/voices`, `/` (Amit Bhai & mascot SVG), `/voices`, and HTTP `400` validation guards.
 
 ---
@@ -143,6 +143,6 @@ What is verified:
 - **Day 1 (Dec 25):** Core Stage 1 app, 5 Sarvam APIs live, 10 languages, GitHub repo & CodeHost deploy.
 - **Day 2 (Dec 26):** Full warm terracotta UI redesign (PC + Mobile), smooth sliding nav pill, Sign-In & Profile, Fit & Desi Diet Plans, 22-exercise MediaPipe Pose Form Check, Cardio & GPS Run Tracker, Health Status Essentials, Fitness Analytics dashboard, Spotify playlists & demo video.
 - **Day 3 (Dec 27):** Upgraded TTS to **`bulbul:v4-flash`** (24 kHz, 23 expressive coach personas + Voice Studio `/voices`), tuned **Ashwin** strict Hinglish coach with auto English/Hinglish pronunciation routing, introduced **Amit Bhai** with animated SVG mascot face, cleaned distraction-free UI, added **automated test suite (`node --test`) + GitHub Actions CI**, and submitted detailed Sarvam product feedback.
-- **Day 4–5 (Dec 28–29):** Added **Sports Training section** (10 drills + 5-meal Indian athlete diet), redesigned app in **matte black & crimson red gym theme**, integrated **32 interactive 3D Sketchfab exercise models** in Form Check, rebuilt **Desi Diet Tracker** with grouped daily buckets & macro steppers, added **Profile Muscle Rank anatomy heatmap & Best Runs/Sets**, restyled `/voices` to match, ran a 5-judge blind QA panel, and shipped full security/reliability/UX hardening (`rate limiting`, `timeouts/retries`, `/api/transcribe`, complete LLM token budgets, `m:ss` pace math, and clean Sign Out).
+- **Day 4–5 (Dec 28–29):** Added **Sports Training section** (10 drills + 5-meal Indian athlete diet), redesigned app in **matte black & crimson red gym theme**, integrated **32 exercises with 26 unique animated 3D Sketchfab models** in Form Check, rebuilt **Desi Diet Tracker** with grouped daily buckets & macro steppers, added **Profile Muscle Rank anatomy heatmap & Best Runs/Sets**, restyled `/voices` to match (with live `/api/health` badge & Demo TTS fallback), ran **2 rounds of 5-judge blind QA**, fixed **`sarvam-105b` `reasoning_effort: null`** (~700ms crisp complete replies), hardened `Content-Type` / audio / numeric validation, `m:ss` pace formatting everywhere, and clean local-only session logout.
 
-> *Note: Screenshots in `docs/` are from the initial Day-2 build; visit the [live app](https://akhada.code-host.online) for the current matte black & crimson red UI.*
+> *Note: Screenshots in `docs/` are from the initial Day-2 build; visit the [live app](https://akhada.code-host.online) for the current matte black & crimson red UI. Sign-in uses local browser storage (`localStorage`) for instant, frictionless demo access.*

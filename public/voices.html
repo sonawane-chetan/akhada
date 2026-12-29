@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="/logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #09090b;
@@ -49,9 +49,9 @@
     .brand-mark {
       width: 40px; height: 40px; border-radius: 50%;
       background: var(--ember); color: #fff; font-weight: 800; font-size: 1.25rem;
-      display: grid; place-items: center; box-shadow: 0 6px 18px rgba(216, 91, 56, 0.34);
+      display: grid; place-items: center; box-shadow: 0 6px 18px rgba(225, 29, 46, 0.34);
     }
-    .brand-title { display: block; font-weight: 800; font-size: 1.02rem; letter-spacing: 0.04em; line-height: 1.1; }
+    .brand-title { display: block; font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif; font-weight: 700; font-size: 1.04rem; letter-spacing: 0.06em; line-height: 1.1; }
     .brand-tag { display: block; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.12em; color: var(--ember); }
     .nav-right { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
 
@@ -63,7 +63,7 @@
     }
     .user-avatar {
       width: 30px; height: 30px; border-radius: 50%;
-      background: linear-gradient(135deg, var(--ember), #e8724e); color: #fff;
+      background: linear-gradient(135deg, var(--ember), #ff4d5a); color: #fff;
       font-size: 0.82rem; font-weight: 800; display: grid; place-items: center;
     }
 
@@ -110,7 +110,7 @@
       padding: 0.44rem 0.85rem; font: inherit; font-size: 0.76rem; font-weight: 800;
       cursor: pointer; white-space: nowrap; transition: background 0.14s;
     }
-    .pick-btn:hover { background: #fde6dc; color: var(--ember-hover); }
+    .pick-btn:hover { background: var(--ember); color: #fff; }
 
     /* Controls card */
     .card {
@@ -141,8 +141,8 @@
     .pace-row input[type="range"] { flex: 1; accent-color: var(--ember); cursor: pointer; }
     .slider-hint { font-size: 0.7rem; color: var(--muted); }
     .status-line { font-size: 0.8rem; color: var(--muted); min-height: 1.2rem; margin: 0; }
-    .status-line.error { color: #b91c1c; font-weight: 600; }
-    .status-line.ok { color: #15803d; font-weight: 600; }
+    .status-line.error { color: #fda4af; font-weight: 600; }
+    .status-line.ok { color: #86efac; font-weight: 600; }
 
     /* Filters */
     .filter-bar {
@@ -167,7 +167,7 @@
       transition: all 0.15s ease;
     }
     .btn:disabled { opacity: 0.6; cursor: not-allowed; }
-    .btn-primary { background: var(--ember); color: #fff; box-shadow: 0 6px 14px rgba(216, 91, 56, 0.24); }
+    .btn-primary { background: var(--ember); color: #fff; box-shadow: 0 6px 16px rgba(225, 29, 46, 0.32); }
     .btn-primary:hover:not(:disabled) { background: var(--ember-hover); }
     .btn-secondary { background: var(--surface-2); color: var(--text); border-color: var(--border); }
     .btn-secondary:hover:not(:disabled) { background: #2a2a34; }
@@ -192,7 +192,7 @@
       width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
       display: grid; place-items: center; font-weight: 800; font-size: 1.05rem; color: #fff;
     }
-    .voice-card.female .v-avatar { background: linear-gradient(135deg, #df6440, #c84f2d); }
+    .voice-card.female .v-avatar { background: linear-gradient(135deg, #e11d2e, #991b1b); }
     .voice-card.male .v-avatar { background: linear-gradient(135deg, #14b8a6, #0f766e); }
 
     .voice-meta { flex: 1; min-width: 0; }
@@ -247,7 +247,7 @@
 <body>
   <header class="navbar">
     <div class="nav-brand">
-      <div class="brand-mark" aria-hidden="true">अ</div>
+      <img src="/logo.svg" width="40" height="40" alt="Akhada" style="border-radius:12px;box-shadow:0 6px 18px rgba(225,29,46,0.3);" />
       <div>
         <span class="brand-title">AKHADA</span>
         <span class="brand-tag">BULBUL v4 FLASH · COACH STUDIO</span>
@@ -339,8 +339,8 @@
           </div>
           <div class="pace-row">
             <span class="slider-hint">Calm 0.4</span>
-            <input id="tempSlider" type="range" min="0.4" max="1.1" step="0.05" value="0.65" />
-            <span class="slider-hint">Lively 1.1</span>
+            <input id="tempSlider" type="range" min="0.4" max="1.0" step="0.05" value="0.65" />
+            <span class="slider-hint">Lively 1.0</span>
           </div>
         </div>
         <p id="studioStatus" class="status-line">Auto-pronunciation active: English uses en-IN phonetics and Hinglish words auto-map for crystal-clear Ashwin delivery.</p>
@@ -501,6 +501,16 @@
         const badge = el('apiOriginBadge');
         badge.textContent = 'File Preview → Live API';
         badge.classList.add('remote');
+      } else {
+        fetch('/api/health').then((r) => r.json()).then((h) => {
+          const badge = el('apiOriginBadge');
+          if (h && h.mode === 'demo') {
+            badge.textContent = 'Demo Mode · Browser TTS';
+            badge.classList.add('remote');
+          } else {
+            badge.textContent = 'Live 24 kHz API';
+          }
+        }).catch(() => {});
       }
 
       try {
@@ -510,8 +520,8 @@
           if (parsed && parsed.speaker) {
             saved.speaker = parsed.speaker;
             saved.model = parsed.model || (parsed.speaker.includes('_') ? 'bulbul:v4-flash' : 'bulbul:v3');
-            saved.pace = Number(parsed.pace) || 1.0;
-            saved.temperature = Number.isFinite(Number(parsed.temperature)) ? Number(parsed.temperature) : 0.8;
+            saved.pace = Number(parsed.pace) || 0.98;
+            saved.temperature = Number.isFinite(Number(parsed.temperature)) ? Math.min(1.0, Number(parsed.temperature)) : 0.65;
           }
         }
       } catch (e) {}
@@ -567,8 +577,8 @@
           ? voice.sampleScript
           : (el('sampleText').value.trim() || voice.sampleScript || PRESETS.hinglish.text);
         const languageCode = (useOwnScript && voice.defaultLang) ? voice.defaultLang : el('voiceLang').value;
-        const pace = Number(el('paceSlider').value) || 1.0;
-        const temperature = Number(el('tempSlider').value) || 0.8;
+        const pace = Number(el('paceSlider').value) || 0.98;
+        const temperature = Math.min(1.0, Number(el('tempSlider').value) || 0.65);
 
         if (useOwnScript && voice.sampleScript) {
           el('sampleText').value = voice.sampleScript;
@@ -605,10 +615,30 @@
               throw new Error(errBody.error || ('HTTP ' + res.status));
             }
             const data = await res.json();
-            if (!data.ok || !data.speech || !data.speech.audioBase64) {
+            if (!data.ok || !data.speech) {
+              throw new Error('Could not synthesize voice.');
+            }
+            if (data.speech.useBrowserFallback && 'speechSynthesis' in window) {
+              window.speechSynthesis.cancel();
+              const u = new SpeechSynthesisUtterance(text);
+              u.lang = languageCode;
+              window.speechSynthesis.speak(u);
+              playingId = voice.id;
+              loadingId = null;
+              el('playerTitle').textContent = voice.name + ' (Demo Browser TTS)';
+              el('playerSub').textContent = 'Add SARVAM_API_KEY for live Bulbul 24 kHz audio';
+              setStatus('Demo mode preview via browser speech synthesis.', 'ok');
+              renderGrid();
+              return;
+            }
+            if (!data.speech.audioBase64) {
               throw new Error('No audio returned — check SARVAM_API_KEY on server.');
             }
             src = 'data:' + (data.speech.mimeType || 'audio/wav') + ';base64,' + data.speech.audioBase64;
+            if (audioCache.size >= 20) {
+              const oldest = audioCache.keys().next().value;
+              audioCache.delete(oldest);
+            }
             audioCache.set(cacheKey, src);
           }
 
@@ -635,8 +665,8 @@
         saved = {
           speaker: voice.id,
           model,
-          pace: Number(el('paceSlider').value) || 1.0,
-          temperature: Number(el('tempSlider').value) || 0.8
+          pace: Number(el('paceSlider').value) || 0.98,
+          temperature: Math.min(1.0, Number(el('tempSlider').value) || 0.65)
         };
         try {
           localStorage.setItem(VOICE_KEY, JSON.stringify(saved));

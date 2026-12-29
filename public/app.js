@@ -286,19 +286,30 @@ el('profileForm').addEventListener('submit', async (e) => {
 });
 
 el('logoutBtn').addEventListener('click', () => {
-  localStorage.removeItem(KEYS.auth);
-  localStorage.removeItem(KEYS.profile);
-  localStorage.removeItem(KEYS.plan);
+  const keysToRemove = [
+    KEYS.auth, KEYS.profile, KEYS.plan, KEYS.logs, KEYS.runs,
+    KEYS.water, KEYS.weights, KEYS.prs, KEYS.setsCount, KEYS.mealLog, KEYS.playlists
+  ];
+  keysToRemove.forEach((k) => localStorage.removeItem(k));
   state.profile = null;
   state.plan = null;
+  state.logs = [];
+  state.history = [];
+  state.buddyHistory = [];
+  state.cameraSets = 0;
+  el('kpiSets').textContent = '0';
   el('profileForm')?.reset();
   el('heroGreeting').textContent = 'Ready to train, Champion?';
   el('planOverviewBanner')?.classList.add('hidden');
   updateLiveProfileCalc();
   updateProfileUI();
   updateHealthAndCardioUI();
+  renderLogs();
+  renderAnalytics();
   renderProfileDashboard();
-  el('profileStatus').textContent = 'Signed out cleanly.';
+  renderMealTracker();
+  renderSavedPlaylists();
+  el('profileStatus').textContent = 'Signed out cleanly. Local session data cleared.';
 });
 
 document.querySelectorAll('[data-mode]').forEach((btn) => {
@@ -917,10 +928,12 @@ el('logForm').addEventListener('submit', async (e) => {
     if (!res.ok || !data.ok) throw new Error(data.error || 'Error');
     renderCoach(data.coach);
     renderReadiness(data.readiness);
-    state.history.push({ role: 'user', content: message }, { role: 'assistant', content: data.coach.reply });
-    state.history = state.history.slice(-6);
+    if (data.coach?.reply) {
+      state.history.push({ role: 'user', content: message }, { role: 'assistant', content: data.coach.reply });
+      state.history = state.history.slice(-6);
+    }
     saveLog({ date: getTodayKey(), text: message, languageCode: state.currentLanguage, recommendation: data.readiness?.recommendation, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
-    setStatus(`Logged in ${state.currentLanguage}.`);
+    setStatus(data.coach ? `Logged in ${state.currentLanguage}.` : 'Readiness updated — coach note temporarily unavailable.');
   } catch (err) {
     setStatus(`Error: ${err.message}`);
   } finally {
@@ -1022,11 +1035,22 @@ function attachMic(btn, onTranscript, onStatus, endpoint = '/api/voice-log') {
       btn.setAttribute('aria-pressed', 'true');
       onStatus?.('Listening… click again to stop.');
       rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      rec.onerror = () => {
+        activeRecorder = null;
+        btn.classList.remove('mic-recording');
+        btn.setAttribute('aria-pressed', 'false');
+        stream.getTracks().forEach((t) => t.stop());
+        onStatus?.('Microphone error — please try again.');
+      };
       rec.onstop = async () => {
         activeRecorder = null;
         btn.classList.remove('mic-recording');
         btn.setAttribute('aria-pressed', 'false');
         stream.getTracks().forEach((t) => t.stop());
+        if (!chunks.length) {
+          onStatus?.('No audio captured — hold or speak a bit longer.');
+          return;
+        }
         onStatus?.('Transcribing voice…');
         try {
           const audioBase64 = await blobToBase64(new Blob(chunks, { type: rec.mimeType || 'audio/webm' }));
@@ -1035,7 +1059,8 @@ function attachMic(btn, onTranscript, onStatus, endpoint = '/api/voice-log') {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ audioBase64, mimeType: rec.mimeType || 'audio/webm', languageCode: state.currentLanguage })
           });
-          const data = await res.json();
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
           if (data.ok && data.stt?.transcript) {
             onTranscript(data.stt.transcript, data);
           } else {
@@ -1340,17 +1365,25 @@ el('startCamBtn').addEventListener('click', async () => {
     const ctx = canvas.getContext('2d');
     const loop = () => {
       if (!state.poseRunning) return;
-      canvas.width = video.videoWidth || 640;
-      canvas.height = video.videoHeight || 480;
+      const vw = video.videoWidth || 640;
+      const vh = video.videoHeight || 480;
+      if (canvas.width !== vw) canvas.width = vw;
+      if (canvas.height !== vh) canvas.height = vh;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      const results = state.poseLandmarker.detectForVideo(video, performance.now());
-      if (results.landmarks && results.landmarks[0]) {
-        const lm = results.landmarks[0].map((p) => ({ ...p, x: 1 - p.x })); // mirror to match video
-        const evalRes = evaluateLandmarks(lm, state.selectedExercise);
-        const angleBadge = `${evalRes.repMetric.toUpperCase()} ${evalRes.primaryAngle}°`;
-        drawSkeleton(ctx, lm, canvas.width, canvas.height, evalRes.issues.length ? '#ff5c35' : '#c8ff3e', angleBadge, evalRes.repMetric);
-        updateJointHUD(evalRes);
+      if (video.readyState >= 2) {
+        try {
+          const results = state.poseLandmarker.detectForVideo(video, performance.now());
+          if (results.landmarks && results.landmarks[0]) {
+            const lm = results.landmarks[0].map((p) => ({ ...p, x: 1 - p.x })); // mirror to match video
+            const evalRes = evaluateLandmarks(lm, state.selectedExercise);
+            const angleBadge = `${evalRes.repMetric.toUpperCase()} ${evalRes.primaryAngle}°`;
+            drawSkeleton(ctx, lm, canvas.width, canvas.height, evalRes.issues.length ? '#ff5c35' : '#c8ff3e', angleBadge, evalRes.repMetric);
+            updateJointHUD(evalRes);
+          }
+        } catch {
+          // skip transient frame decode error
+        }
       }
       state.rafId = requestAnimationFrame(loop);
     };
@@ -1418,7 +1451,14 @@ el('simSetBtn').addEventListener('click', () => {
 });
 
 el('finishSetBtn').addEventListener('click', async () => {
-  const durationSec = state.setStartTime ? Math.max(1, Math.floor((Date.now() - state.setStartTime) / 1000)) : 20;
+  if (!state.setStartTime) {
+    el('camStatus').textContent = 'Start the camera or click Simulate Demo Set first to track a set.';
+    return;
+  }
+  const durationSec = Math.max(1, Math.floor((Date.now() - state.setStartTime) / 1000));
+  const cfg = getExerciseConfig(state.selectedExercise);
+  const trackedReps = cfg.repMetric === 'hold' ? durationSec : Math.max(state.repCount, 1);
+  state.setStartTime = 0;
   stopCameraOrSim();
   el('camStatus').textContent = 'Reviewing your form and joint alignment…';
   el('finishSetBtn').disabled = true;
@@ -1429,7 +1469,7 @@ el('finishSetBtn').addEventListener('click', async () => {
       body: JSON.stringify({
         exercise: state.selectedExercise,
         workoutMode: state.formMode,
-        reps: Math.max(state.repCount, 1),
+        reps: trackedReps,
         durationSec,
         mistakes: Array.from(state.mistakes),
         jointSnapshot: state.lastSnapshot,
@@ -1452,7 +1492,7 @@ el('finishSetBtn').addEventListener('click', async () => {
     writeJSON(KEYS.setsCount, state.cameraSets);
     el('kpiSets').textContent = state.cameraSets;
 
-    const repsDone = Math.max(state.repCount, 1);
+    const repsDone = trackedReps;
     const prs = readJSON(KEYS.prs, {});
     const prev = prs[state.selectedExercise] || { bestReps: 0, sets: 0 };
     prs[state.selectedExercise] = {
@@ -1917,7 +1957,17 @@ el('quickWeightForm')?.addEventListener('submit', (e) => {
 
 // ========== HEALTH STATUS & CARDIO RUNNING TRACKER ==========
 function getTodayKey() {
-  return new Date().toISOString().slice(0, 10);
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function formatPaceMMSS(decimalMin) {
+  const n = Number(decimalMin);
+  if (!Number.isFinite(n) || n <= 0) return '—';
+  const totalSec = Math.round(n * 60);
+  const mins = Math.floor(totalSec / 60);
+  const secs = String(totalSec % 60).padStart(2, '0');
+  return `${mins}:${secs}`;
 }
 
 function getDailyRunGoalKm(profile) {
@@ -2003,7 +2053,7 @@ function renderRuns(runs) {
     const left = document.createElement('span');
     left.textContent = `${r.date || ''} · ${r.feel || 'Run'}`;
     const right = document.createElement('span');
-    right.textContent = `${r.pace || '—'} min/km`;
+    right.textContent = `${r.paceFormatted || formatPaceMMSS(r.pace)} min/km`;
     meta.append(left, right);
     const body = document.createElement('div');
     const strong = document.createElement('strong');
@@ -2018,12 +2068,14 @@ let runCoords = [];
 
 function saveRunEntry(km, minutes, feel = 'GPS Run', coords = null) {
   const runs = readJSON(KEYS.runs, []);
-  const pace = km > 0 ? (minutes / km).toFixed(1) : '—';
+  const pace = km > 0 ? Number((minutes / km).toFixed(2)) : 0;
+  const paceFormatted = pace > 0 ? formatPaceMMSS(pace) : '—';
   runs.unshift({
     date: getTodayKey(),
     km: Number(km.toFixed(2)),
     minutes: Math.max(1, Math.round(minutes)),
     pace,
+    paceFormatted,
     feel,
     coords: Array.isArray(coords) && coords.length >= 2 ? coords.slice(-120) : null
   });
@@ -2338,7 +2390,7 @@ function renderProfileDashboard() {
 
   const longest = runs.reduce((m, r) => Math.max(m, Number(r.km || 0)), 0);
   const paces = runs.map((r) => Number(r.pace)).filter((n) => Number.isFinite(n) && n > 0);
-  const bestPace = paces.length ? Math.min(...paces).toFixed(1) : '—';
+  const bestPace = paces.length ? formatPaceMMSS(Math.min(...paces)) : '—';
   if (el('prLongestRun')) el('prLongestRun').textContent = `${longest.toFixed(2)} km`;
   if (el('prBestPace')) el('prBestPace').textContent = bestPace === '—' ? '—' : `${bestPace} /km`;
 
@@ -2424,7 +2476,7 @@ function renderProfileDashboard() {
 
         const val = document.createElement('span');
         val.className = 'pr-rank-val';
-        val.textContent = r.pace ? `${Number(r.pace).toFixed(1)} /km` : '—';
+        val.textContent = r.pace ? `${r.paceFormatted || formatPaceMMSS(r.pace)} /km` : '—';
         row.append(left, val);
         runsListEl.appendChild(row);
       });
@@ -2505,7 +2557,7 @@ function renderProfileDashboard() {
 
         const val = document.createElement('span');
         val.className = 'pr-rank-val';
-        val.textContent = `${info.bestReps} reps`;
+        val.textContent = `${info.bestReps} ${info.bestReps === 1 ? 'rep' : 'reps'}`;
         top.append(left, val);
 
         const track = document.createElement('div');
@@ -2558,7 +2610,7 @@ function updateLiveRunReadout() {
   const ss = String(elapsedSec % 60).padStart(2, '0');
   el('liveRunKm').textContent = runDistKm.toFixed(2);
   el('liveRunTime').textContent = `${mm}:${ss}`;
-  el('liveRunPace').textContent = runDistKm >= 0.05 ? ((elapsedSec / 60) / runDistKm).toFixed(1) : '—';
+  el('liveRunPace').textContent = runDistKm >= 0.05 ? formatPaceMMSS((elapsedSec / 60) / runDistKm) : '—';
 }
 
 el('startRunBtn')?.addEventListener('click', () => {

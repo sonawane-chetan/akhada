@@ -66,6 +66,12 @@ describe('TTS Text Normalization & Pronunciation Routing', () => {
     const res = prepareTtsInput('Vanakkam anna, nalla squat pannunga!', 'ta-IN');
     assert.equal(res.languageCode, 'ta-IN');
   });
+
+  it('guards against Object prototype keys in Romanized Hindi lookup', () => {
+    const res = prepareTtsInput('constructor bahane kar', 'hi-IN');
+    assert.equal(res.languageCode, 'hi-IN');
+    assert.ok(!res.text.includes('function Object'), `Prototype leaked: ${res.text}`);
+  });
 });
 
 describe('22-Exercise Pose Biomechanics Engine', () => {
@@ -188,5 +194,26 @@ describe('HTTP Server & API Smoke Tests', () => {
       body: '{invalid'
     });
     assert.equal(badJson.status, 400);
+
+    const badCt = await fetch(`${baseUrl}/api/readiness`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: '{"state":"tired"}'
+    });
+    assert.equal(badCt.status, 415);
+
+    const badAudio = await fetch(`${baseUrl}/api/transcribe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ audioBase64: '!!!' })
+    });
+    assert.equal(badAudio.status, 400);
+
+    const badWeight = await fetch(`${baseUrl}/api/plan`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profile: { weightKg: -1000, heightCm: 170 } })
+    });
+    assert.equal(badWeight.status, 400);
   });
 });
