@@ -19,7 +19,8 @@ const KEYS = {
   water: 'akhada_water_v2',
   weights: 'akhada_weights_v2',
   prs: 'akhada_prs_v2',
-  mealsDone: 'akhada_meals_done_v2'
+  mealsDone: 'akhada_meals_done_v2',
+  mealLog: 'akhada_meal_log_v3'
 };
 
 const SAMPLE_PROMPTS = {
@@ -49,6 +50,7 @@ const state = {
   selectedExercise: 'Squats',
   stageMode: 'model3d',
   loadedModelUid: '',
+  activeMealDay: 'today',
   cameraSets: 0,
   // Pose tracking
   poseRunning: false,
@@ -294,7 +296,302 @@ document.querySelectorAll('[data-mode]').forEach((btn) => {
 // ========== FIT & DIET PLAN ==========
 let activePlanDay = 'all';
 
-const MEAL_TIMES = ['08:00 AM', '11:30 AM', '01:30 PM', '05:00 PM', '08:30 PM'];
+const MEAL_CATS = [
+  { key: 'Breakfast', dotClass: 'mg-breakfast' },
+  { key: 'Lunch', dotClass: 'mg-lunch' },
+  { key: 'Dinner', dotClass: 'mg-dinner' },
+  { key: 'Snacks', dotClass: 'mg-snacks' }
+];
+
+const DESI_MEAL_PRESETS = [
+  { cat: 'Breakfast', name: 'Moong Dal Chilla & Mint Chutney', serving: '2 chillas · 220 g', kcal: 310, p: 18, c: 38, f: 7, fib: 8 },
+  { cat: 'Breakfast', name: 'Poha with Peanuts & Sprouts', serving: '1 bowl · 240 g', kcal: 330, p: 12, c: 46, f: 10, fib: 6 },
+  { cat: 'Lunch', name: 'Paneer Bhurji & 2 Multigrain Roti', serving: '1 plate · 340 g', kcal: 520, p: 34, c: 44, f: 20, fib: 9 },
+  { cat: 'Lunch', name: 'Tandoori Chicken & Jeera Rice Bowl', serving: '1 bowl · 380 g', kcal: 560, p: 46, c: 52, f: 16, fib: 5 },
+  { cat: 'Dinner', name: 'Dal Tadka, Soya Chunks & Brown Rice', serving: '1 bowl · 360 g', kcal: 490, p: 32, c: 58, f: 11, fib: 10 },
+  { cat: 'Breakfast', name: 'Masala Egg Bhurji & Toast', serving: '3 eggs · 210 g', kcal: 360, p: 24, c: 26, f: 17, fib: 4 },
+  { cat: 'Snacks', name: 'Roasted Sattu & Banana Shake', serving: '1 glass · 350 ml', kcal: 280, p: 16, c: 42, f: 5, fib: 7 },
+  { cat: 'Snacks', name: 'Curd, Roasted Chana & Almonds', serving: '1 bowl · 180 g', kcal: 240, p: 14, c: 24, f: 9, fib: 6 }
+];
+
+function getDishThumbSvg(dishName = '') {
+  const n = dishName.toLowerCase();
+  if (/shake|sattu|lassi|smoothie|milk|buttermilk/.test(n)) {
+    return `<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="60" height="60" fill="#1d1411"/>
+      <circle cx="30" cy="30" r="24" fill="rgba(225,29,46,0.12)"/>
+      <path d="M21 18h18l-2.5 29a3 3 0 0 1-3 2.7h-7a3 3 0 0 1-3-2.7L21 18z" fill="#e5c199"/>
+      <path d="M21.8 25h16.4l-1.9 22a2.2 2.2 0 0 1-2.2 2h-8.2a2.2 2.2 0 0 1-2.2-2l-1.9-22z" fill="#d99452"/>
+      <ellipse cx="30" cy="18" rx="9" ry="2.6" fill="#fff5e6"/>
+      <path d="M35 19l4-9" stroke="#e11d2e" stroke-width="2.6" stroke-linecap="round"/>
+    </svg>`;
+  }
+  if (/egg|anda|omelette|chicken|fish|tandoori|tikka/.test(n)) {
+    return `<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="60" height="60" fill="#1d1113"/>
+      <circle cx="30" cy="32" r="21" fill="#27272f" stroke="#3f3f46" stroke-width="1.5"/>
+      <ellipse cx="26" cy="30" rx="10" ry="7.5" fill="#d94f30"/>
+      <ellipse cx="36" cy="35" rx="8" ry="6" fill="#e8743b"/>
+      <path d="M18 39c3 2 7 2 10 0" stroke="#22c55e" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="24" cy="28" r="2.2" fill="#fcd34d"/>
+      <circle cx="38" cy="33" r="1.8" fill="#fef3c7"/>
+    </svg>`;
+  }
+  if (/paneer|bhurji|tofu|roti|paratha|chilla/.test(n)) {
+    return `<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="60" height="60" fill="#1c1811"/>
+      <circle cx="30" cy="31" r="21" fill="#27272f" stroke="#3f3f46" stroke-width="1.5"/>
+      <ellipse cx="26" cy="34" rx="12" ry="9" fill="#d9a15b"/>
+      <circle cx="24" cy="31" r="2" fill="#8b5a2b" opacity="0.5"/>
+      <circle cx="29" cy="36" r="1.6" fill="#8b5a2b" opacity="0.45"/>
+      <circle cx="38" cy="27" r="7" fill="#fef3c7"/>
+      <circle cx="36" cy="26" r="2" fill="#22c55e"/>
+      <circle cx="40" cy="28" r="1.8" fill="#e11d2e"/>
+    </svg>`;
+  }
+  if (/dal|rajma|chana|soya|khichdi|sambar|kadhi|curry|bowl/.test(n)) {
+    return `<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="60" height="60" fill="#181211"/>
+      <path d="M12 29h36c0 12-7.5 19-18 19S12 41 12 29z" fill="#2b2b34" stroke="#52525b" stroke-width="1.4"/>
+      <ellipse cx="30" cy="29" rx="18" ry="6.5" fill="#e58e26"/>
+      <ellipse cx="30" cy="29" rx="13" ry="3.8" fill="#f6b93b"/>
+      <circle cx="25" cy="29" r="1.8" fill="#e11d2e"/>
+      <circle cx="34" cy="28.5" r="2" fill="#22c55e"/>
+      <circle cx="30" cy="30.5" r="1.4" fill="#fafafa"/>
+    </svg>`;
+  }
+  if (/curd|dahi|makhana|almond|nut|sprout|fruit|banana/.test(n)) {
+    return `<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="60" height="60" fill="#131a16"/>
+      <path d="M13 30h34c0 11-7 18-17 18s-17-7-17-18z" fill="#27272f" stroke="#52525b" stroke-width="1.4"/>
+      <ellipse cx="30" cy="30" rx="17" ry="6" fill="#f4f4f5"/>
+      <circle cx="24" cy="29" r="2.6" fill="#d97706"/>
+      <circle cx="31" cy="27.5" r="2.5" fill="#a16207"/>
+      <circle cx="36" cy="30.5" r="2.4" fill="#22c55e"/>
+      <circle cx="28" cy="32" r="1.8" fill="#e11d2e"/>
+    </svg>`;
+  }
+  return `<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <rect width="60" height="60" fill="#171412"/>
+    <path d="M12 30h36c0 11-7.5 18-18 18S12 41 12 30z" fill="#27272f" stroke="#52525b" stroke-width="1.4"/>
+    <ellipse cx="30" cy="30" rx="18" ry="6" fill="#f5c542"/>
+    <circle cx="23" cy="29.5" r="2.2" fill="#22c55e"/>
+    <circle cx="31" cy="28" r="2.4" fill="#b45309"/>
+    <circle cx="37" cy="30.5" r="2.1" fill="#e11d2e"/>
+    <circle cx="28" cy="32" r="1.6" fill="#fef3c7"/>
+  </svg>`;
+}
+
+function getDefaultMealLog(dietType = 'veg') {
+  const isNonVeg = dietType === 'non_veg';
+  const isEgg = dietType === 'egg';
+  const b1 = isEgg || isNonVeg
+    ? { id: 'def-b1', name: 'Masala Egg Bhurji & Toast', serving: '3 eggs · 210 g', kcal: 360, p: 24, c: 26, f: 17, fib: 4, qty: 1 }
+    : { id: 'def-b1', name: 'Moong Dal Chilla & Mint Chutney', serving: '2 chillas · 220 g', kcal: 310, p: 18, c: 38, f: 7, fib: 8, qty: 1 };
+  const l1 = isNonVeg
+    ? { id: 'def-l1', name: 'Tandoori Chicken & Jeera Rice Bowl', serving: '1 bowl · 380 g', kcal: 560, p: 46, c: 52, f: 16, fib: 5, qty: 1 }
+    : { id: 'def-l1', name: 'Paneer Bhurji & 2 Multigrain Roti', serving: '1 plate · 340 g', kcal: 520, p: 34, c: 44, f: 20, fib: 9, qty: 1 };
+  return {
+    yesterday: {
+      Breakfast: [{ id: 'y-b1', name: 'Poha with Peanuts & Sprouts', serving: '1 bowl · 240 g', kcal: 330, p: 12, c: 46, f: 10, fib: 6, qty: 1 }],
+      Lunch: [{ id: 'y-l1', name: 'Rajma Chawal & Cucumber Raita', serving: '1 bowl · 380 g', kcal: 510, p: 22, c: 74, f: 12, fib: 13, qty: 1 }],
+      Dinner: [{ id: 'y-d1', name: 'Dal Tadka, Soya Chunks & Brown Rice', serving: '1 bowl · 360 g', kcal: 490, p: 32, c: 58, f: 11, fib: 10, qty: 1 }],
+      Snacks: [{ id: 'y-s1', name: 'Roasted Makhana & Masala Chaas', serving: '1 bowl + 1 glass', kcal: 190, p: 8, c: 26, f: 5, fib: 4, qty: 1 }]
+    },
+    today: {
+      Breakfast: [
+        b1,
+        { id: 'def-b2', name: 'Roasted Sattu & Banana Shake', serving: '1 glass · 350 ml', kcal: 280, p: 16, c: 42, f: 5, fib: 7, qty: 1 }
+      ],
+      Lunch: [l1],
+      Dinner: [],
+      Snacks: [
+        { id: 'def-s1', name: 'Curd, Roasted Chana & Almonds', serving: '1 bowl · 180 g', kcal: 240, p: 14, c: 24, f: 9, fib: 6, qty: 1 }
+      ]
+    },
+    tomorrow: {
+      Breakfast: [{ id: 't-b1', name: 'Besan Chilla & Hung Curd', serving: '2 chillas · 230 g', kcal: 340, p: 19, c: 36, f: 11, fib: 7, qty: 1 }],
+      Lunch: [{ id: 't-l1', name: 'Chole, 2 Tandoori Roti & Salad', serving: '1 plate · 360 g', kcal: 530, p: 24, c: 68, f: 16, fib: 14, qty: 1 }],
+      Dinner: [],
+      Snacks: [{ id: 't-s1', name: 'Sprouted Moong Chaat & Nimbu Pani', serving: '1 bowl · 200 g', kcal: 210, p: 13, c: 32, f: 3, fib: 9, qty: 1 }]
+    }
+  };
+}
+
+function getMealLog() {
+  const saved = readJSON(KEYS.mealLog, null);
+  if (saved && saved.today && saved.yesterday && saved.tomorrow) return saved;
+  const fresh = getDefaultMealLog(state.profile?.dietType || 'veg');
+  writeJSON(KEYS.mealLog, fresh);
+  return fresh;
+}
+
+function openAddMealDrawer(defaultCat = 'Breakfast') {
+  const drawer = el('addMealDrawer');
+  if (!drawer) return;
+  drawer.classList.remove('hidden');
+  if (el('addMealCat')) el('addMealCat').value = defaultCat;
+  el('addMealName')?.focus();
+}
+
+function renderMealPresets() {
+  const wrap = el('addMealPresets');
+  if (!wrap) return;
+  wrap.textContent = '';
+  DESI_MEAL_PRESETS.slice(0, 6).forEach((preset) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'quick-pill';
+    b.style.padding = '0.24rem 0.65rem';
+    b.style.fontSize = '0.72rem';
+    b.textContent = preset.name.split('&')[0].trim();
+    b.addEventListener('click', () => {
+      el('addMealCat').value = preset.cat;
+      el('addMealName').value = preset.name;
+      el('addMealServing').value = preset.serving;
+      el('addMealCals').value = preset.kcal;
+      el('addMealP').value = preset.p;
+      el('addMealC').value = preset.c;
+      el('addMealF').value = preset.f;
+      el('addMealFib').value = preset.fib;
+    });
+    wrap.appendChild(b);
+  });
+}
+
+function renderMealTracker() {
+  const dietEl = el('dietPlanList');
+  if (!dietEl) return;
+  const log = getMealLog();
+  const dayKey = state.activeMealDay || 'today';
+  const dayData = log[dayKey] || { Breakfast: [], Lunch: [], Dinner: [], Snacks: [] };
+
+  const titleMap = { yesterday: "Yesterday's meals", today: "Today's meals", tomorrow: "Tomorrow's meals" };
+  if (el('mealsTitle')) el('mealsTitle').textContent = titleMap[dayKey] || "Today's meals";
+  document.querySelectorAll('[data-meal-day]').forEach((b) => {
+    const active = b.dataset.mealDay === dayKey;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+
+  dietEl.textContent = '';
+  let grandTotal = 0;
+
+  for (const cat of MEAL_CATS) {
+    const items = Array.isArray(dayData[cat.key]) ? dayData[cat.key] : [];
+    const catKcal = items.reduce((sum, it) => sum + Math.round((Number(it.kcal) || 0) * (Number(it.qty) || 1)), 0);
+    grandTotal += catKcal;
+
+    const group = document.createElement('div');
+    group.className = 'meal-group';
+
+    const head = document.createElement('div');
+    head.className = 'meal-group-head';
+    head.innerHTML = `<span class="meal-group-label"><i class="mg-dot ${cat.dotClass}"></i>${cat.key}</span><span class="meal-group-kcal">${catKcal} kcal</span>`;
+    group.appendChild(head);
+
+    if (items.length === 0) {
+      const emptyBtn = document.createElement('button');
+      emptyBtn.type = 'button';
+      emptyBtn.className = 'meal-empty-box';
+      emptyBtn.innerHTML = `<span class="meal-empty-plus" aria-hidden="true">+</span><div><strong>Nothing logged yet</strong><span>Ask Amit Bhai for an idea.</span></div>`;
+      emptyBtn.addEventListener('click', () => openAddMealDrawer(cat.key));
+      group.appendChild(emptyBtn);
+    } else {
+      const list = document.createElement('div');
+      list.className = 'meal-item-list';
+
+      items.forEach((item, idx) => {
+        const qty = Math.max(1, Number(item.qty) || 1);
+        const kcal = Math.round((Number(item.kcal) || 0) * qty);
+        const p = Math.round((Number(item.p) || 0) * qty);
+        const c = Math.round((Number(item.c) || 0) * qty);
+        const f = Math.round((Number(item.f) || 0) * qty);
+        const fib = Math.round((Number(item.fib) || 0) * qty);
+
+        const row = document.createElement('div');
+        row.className = 'meal-row-card';
+
+        const thumb = document.createElement('div');
+        thumb.className = 'meal-thumb';
+        thumb.innerHTML = getDishThumbSvg(item.name);
+
+        const info = document.createElement('div');
+        info.className = 'meal-info';
+        const h4 = document.createElement('h4');
+        h4.textContent = item.name;
+        const srv = document.createElement('span');
+        srv.className = 'meal-serving';
+        srv.textContent = item.serving || '1 serving';
+        const macros = document.createElement('div');
+        macros.className = 'meal-macros';
+        macros.innerHTML = `<span class="m-p">${p}P</span><span class="m-c">${c}C</span><span class="m-f">${f}F</span><span class="m-fib">${fib} fibre</span>`;
+        info.append(h4, srv, macros);
+
+        const right = document.createElement('div');
+        right.className = 'meal-right';
+        const kcalNum = document.createElement('span');
+        kcalNum.className = 'meal-kcal-num';
+        kcalNum.textContent = String(kcal);
+
+        const stepper = document.createElement('div');
+        stepper.className = 'meal-stepper';
+        const minusBtn = document.createElement('button');
+        minusBtn.type = 'button';
+        minusBtn.className = 'step-btn';
+        minusBtn.setAttribute('aria-label', `Decrease servings of ${item.name}`);
+        minusBtn.textContent = '−';
+        minusBtn.addEventListener('click', () => {
+          const curLog = getMealLog();
+          const arr = curLog[dayKey]?.[cat.key];
+          if (!arr || !arr[idx]) return;
+          if ((arr[idx].qty || 1) <= 1) arr.splice(idx, 1);
+          else arr[idx].qty = (arr[idx].qty || 1) - 1;
+          writeJSON(KEYS.mealLog, curLog);
+          renderMealTracker();
+        });
+
+        const qtySpan = document.createElement('span');
+        qtySpan.className = 'step-qty';
+        qtySpan.textContent = String(qty);
+
+        const plusBtn = document.createElement('button');
+        plusBtn.type = 'button';
+        plusBtn.className = 'step-btn step-plus';
+        plusBtn.setAttribute('aria-label', `Increase servings of ${item.name}`);
+        plusBtn.textContent = '+';
+        plusBtn.addEventListener('click', () => {
+          const curLog = getMealLog();
+          const arr = curLog[dayKey]?.[cat.key];
+          if (!arr || !arr[idx]) return;
+          arr[idx].qty = (arr[idx].qty || 1) + 1;
+          writeJSON(KEYS.mealLog, curLog);
+          renderMealTracker();
+        });
+
+        stepper.append(minusBtn, qtySpan, plusBtn);
+        right.append(kcalNum, stepper);
+        row.append(thumb, info, right);
+        list.appendChild(row);
+      });
+      group.appendChild(list);
+    }
+
+    dietEl.appendChild(group);
+  }
+
+  if (el('mealsTotalKcalPill')) {
+    el('mealsTotalKcalPill').textContent = `${grandTotal} kcal`;
+  }
+}
+
+function mapPlanSlot(label = '') {
+  const s = label.toLowerCase();
+  if (/break|morning|pre/.test(s)) return 'Breakfast';
+  if (/lunch|mid|afternoon/.test(s)) return 'Lunch';
+  if (/dinner|night|supper/.test(s)) return 'Dinner';
+  return 'Snacks';
+}
 
 function renderPlan(plan) {
   if (!plan) return;
@@ -366,58 +663,76 @@ function renderPlan(plan) {
     splitEl.appendChild(card);
   });
 
-  const meals = plan.dietPlan || [];
-  const todayKey = getTodayKey();
-  const savedMeals = readJSON(KEYS.mealsDone, { date: todayKey, done: [] });
-  const doneSet = new Set(savedMeals.date === todayKey ? savedMeals.done : []);
-
-  const dietEl = el('dietPlanList');
-  dietEl.textContent = '';
-  const perMealCals = meals.length ? Math.round(cals / meals.length) : 0;
-  const perMealProt = meals.length ? Math.round(protG / meals.length) : 0;
-
-  meals.forEach((meal, idx) => {
-    const isEaten = doneSet.has(idx);
-    const card = document.createElement('div');
-    card.className = `meal-card${isEaten ? ' eaten' : ''}`;
-
-    const top = document.createElement('div');
-    top.className = 'meal-top';
-    const h3 = document.createElement('h3');
-    h3.textContent = meal.meal;
-    const tBadge = document.createElement('span');
-    tBadge.className = 'meal-time-badge';
-    tBadge.textContent = MEAL_TIMES[idx % MEAL_TIMES.length];
-    top.append(h3, tBadge);
-
-    const p = document.createElement('p');
-    p.textContent = meal.items;
-
-    const foot = document.createElement('div');
-    foot.className = 'meal-foot';
-    const chips = document.createElement('div');
-    chips.className = 'meal-meta-chips';
-    chips.innerHTML = `<span class="chip mono">~${perMealCals} kcal</span><span class="chip mono">~${perMealProt}g protein</span>`;
-    const checkBtn = document.createElement('button');
-    checkBtn.type = 'button';
-    checkBtn.className = 'meal-check-btn';
-    checkBtn.textContent = isEaten ? '✓ Eaten' : 'Mark Eaten';
-    checkBtn.addEventListener('click', () => {
-      if (doneSet.has(idx)) doneSet.delete(idx);
-      else doneSet.add(idx);
-      writeJSON(KEYS.mealsDone, { date: todayKey, done: Array.from(doneSet) });
-      renderPlan(state.plan);
-    });
-    foot.append(chips, checkBtn);
-
-    card.append(top, p, foot);
-    dietEl.appendChild(card);
-  });
-
-  if (el('mealsDonePill')) {
-    el('mealsDonePill').textContent = `${doneSet.size} / ${meals.length} eaten`;
-  }
+  renderMealTracker();
 }
+
+function syncPlanMealsToToday(plan) {
+  const meals = plan?.dietPlan || [];
+  if (!meals.length) return;
+  const cals = Number(plan.calories) || 2200;
+  const protG = Number(plan.proteinGrams) || 110;
+  const fatG = Math.max(40, Math.round((cals * 0.25) / 9));
+  const carbG = Math.max(80, Math.round((cals - protG * 4 - fatG * 9) / 4));
+  const log = getMealLog();
+  const buckets = { Breakfast: [], Lunch: [], Dinner: [], Snacks: [] };
+  const perMeal = meals.length;
+
+  meals.forEach((m, idx) => {
+    const slot = mapPlanSlot(m.meal || '');
+    buckets[slot].push({
+      id: `plan-${Date.now()}-${idx}`,
+      name: (m.items || m.meal || 'Desi Meal').slice(0, 72),
+      serving: m.meal || '1 serving',
+      kcal: Math.round(cals / perMeal),
+      p: Math.round(protG / perMeal),
+      c: Math.round(carbG / perMeal),
+      f: Math.round(fatG / perMeal),
+      fib: 6,
+      qty: 1
+    });
+  });
+  log.today = buckets;
+  state.activeMealDay = 'today';
+  writeJSON(KEYS.mealLog, log);
+}
+
+document.querySelectorAll('[data-meal-day]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.activeMealDay = btn.dataset.mealDay;
+    renderMealTracker();
+  });
+});
+
+el('addMealOpenBtn')?.addEventListener('click', () => openAddMealDrawer('Breakfast'));
+el('addMealCancelBtn')?.addEventListener('click', () => el('addMealDrawer')?.classList.add('hidden'));
+el('askAmitMealBtn')?.addEventListener('click', () => switchView('buddy'));
+
+el('addMealDrawer')?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const cat = el('addMealCat').value || 'Breakfast';
+  const name = el('addMealName').value.trim();
+  const kcal = Number(el('addMealCals').value) || 0;
+  if (!name) return;
+  const log = getMealLog();
+  const dayKey = state.activeMealDay || 'today';
+  if (!log[dayKey]) log[dayKey] = { Breakfast: [], Lunch: [], Dinner: [], Snacks: [] };
+  if (!Array.isArray(log[dayKey][cat])) log[dayKey][cat] = [];
+  log[dayKey][cat].push({
+    id: `m-${Date.now()}`,
+    name,
+    serving: el('addMealServing').value.trim() || '1 serving',
+    kcal,
+    p: Number(el('addMealP').value) || 0,
+    c: Number(el('addMealC').value) || 0,
+    f: Number(el('addMealF').value) || 0,
+    fib: Number(el('addMealFib').value) || 0,
+    qty: 1
+  });
+  writeJSON(KEYS.mealLog, log);
+  e.target.reset();
+  el('addMealDrawer').classList.add('hidden');
+  renderMealTracker();
+});
 
 async function generatePlan() {
   el('generatePlanBtn').disabled = true;
@@ -438,7 +753,10 @@ async function generatePlan() {
       body: JSON.stringify({ profile, languageCode: state.currentLanguage })
     });
     const data = await res.json();
-    if (data.ok && data.plan) renderPlan(data.plan);
+    if (data.ok && data.plan) {
+      syncPlanMealsToToday(data.plan);
+      renderPlan(data.plan);
+    }
   } catch (err) {
     el('planOverviewBanner').textContent = `Could not generate plan: ${err.message}`;
     el('planOverviewBanner').classList.remove('hidden');
@@ -1946,6 +2264,8 @@ async function init() {
   renderRunRoute(latestRun?.coords || DEMO_5K_LOOP, latestRun?.km || 5.0, latestRun ? `Latest Run · ${latestRun.km} km` : '5K City Park Loop (Preview)');
   renderExercises();
   setStageMode('model3d');
+  renderMealPresets();
+  renderMealTracker();
   renderSavedPlaylists();
   requestAnimationFrame(positionNavSliders);
   setTimeout(positionNavSliders, 120);

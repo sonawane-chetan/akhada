@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=14" />
+  <link rel="stylesheet" href="/styles.css?v=15" />
 </head>
 <body>
   <!-- Sticky Top Navigation Bar -->
@@ -705,14 +705,77 @@
           </div>
         </div>
 
-        <div class="card">
-          <div class="card-head tight">
-            <h2>Desi Indian Diet Plan</h2>
-            <span id="mealsDonePill" class="chip mono">0 / 4 eaten</span>
+        <div class="card meals-card">
+          <div class="meals-header">
+            <h2 id="mealsTitle" class="meals-title">Today's meals</h2>
+            <div class="btn-row">
+              <span id="mealsTotalKcalPill" class="chip mono">0 kcal</span>
+              <button type="button" id="addMealOpenBtn" class="btn btn-primary btn-sm meals-add-btn">+ Add</button>
+            </div>
           </div>
-          <div id="dietPlanList" class="meal-timeline">
-            <p class="muted">Click <strong>Generate My Plan</strong> to get high-protein Indian meals matching your diet type.</p>
+
+          <div class="meals-day-bar" role="tablist" aria-label="Meal day selector">
+            <button type="button" class="meals-day-btn" data-meal-day="yesterday" role="tab" aria-selected="false">Yesterday</button>
+            <button type="button" class="meals-day-btn active" data-meal-day="today" role="tab" aria-selected="true">Today</button>
+            <button type="button" class="meals-day-btn" data-meal-day="tomorrow" role="tab" aria-selected="false">Tomorrow</button>
           </div>
+
+          <form id="addMealDrawer" class="add-meal-drawer hidden" aria-label="Add a desi meal">
+            <div class="card-head tight" style="margin-bottom:0;">
+              <strong style="font-size:0.9rem;">Add Meal</strong>
+              <button type="button" id="askAmitMealBtn" class="quick-pill" style="padding:0.24rem 0.7rem;font-size:0.72rem;">Ask Amit Bhai →</button>
+            </div>
+            <div class="grid-2" style="gap:0.65rem;">
+              <label class="field">
+                <span>Meal Slot</span>
+                <select id="addMealCat">
+                  <option value="Breakfast">Breakfast</option>
+                  <option value="Lunch">Lunch</option>
+                  <option value="Dinner">Dinner</option>
+                  <option value="Snacks">Snacks</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Serving</span>
+                <input id="addMealServing" type="text" placeholder="e.g. 1 bowl · 250 g" />
+              </label>
+            </div>
+            <div id="addMealPresets" class="chip-row"></div>
+            <label class="field">
+              <span>Dish Name</span>
+              <input id="addMealName" type="text" placeholder="e.g. Moong Dal Chilla & Mint Chutney" required />
+            </label>
+            <div class="add-meal-macros-grid">
+              <label class="field">
+                <span>kcal</span>
+                <input id="addMealCals" type="number" min="0" max="3000" step="10" placeholder="320" required />
+              </label>
+              <label class="field">
+                <span>Prot (g)</span>
+                <input id="addMealP" type="number" min="0" max="200" step="1" placeholder="18" />
+              </label>
+              <label class="field">
+                <span>Carb (g)</span>
+                <input id="addMealC" type="number" min="0" max="300" step="1" placeholder="36" />
+              </label>
+              <label class="field">
+                <span>Fat (g)</span>
+                <input id="addMealF" type="number" min="0" max="150" step="1" placeholder="8" />
+              </label>
+            </div>
+            <div class="btn-row space-between">
+              <label class="field" style="width:110px;">
+                <span>Fibre (g)</span>
+                <input id="addMealFib" type="number" min="0" max="80" step="1" placeholder="6" />
+              </label>
+              <div class="btn-row">
+                <button type="button" id="addMealCancelBtn" class="btn btn-secondary btn-sm">Cancel</button>
+                <button type="submit" class="btn btn-primary btn-sm">Add Meal</button>
+              </div>
+            </div>
+          </form>
+
+          <div id="dietPlanList" class="meals-groups"></div>
         </div>
       </div>
     </section>
@@ -1164,6 +1227,6 @@
     <strong>AKHADA</strong> · Your Personal Gym &amp; Fitness Companion
   </footer>
 
-  <script type="module" src="/app.js?v=21"></script>
+  <script type="module" src="/app.js?v=22"></script>
 </body>
 </html>

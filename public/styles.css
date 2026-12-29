@@ -478,19 +478,101 @@ textarea:focus-visible, input:focus-visible, select:focus-visible, button:focus-
 .plan-day h3 { margin: 0; font-family: var(--font-display); font-size: 1rem; font-weight: 700; color: var(--ink); }
 .plan-day ul { margin: 0; padding-left: 1.15rem; font-size: 0.87rem; color: #d4d4d8; display: grid; gap: 0.22rem; }
 
-.meal-timeline { display: grid; gap: 0.9rem; }
-.meal-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 20px; padding: 1.1rem 1.25rem; border-left: 4px solid var(--coral); transition: opacity 0.2s ease, border-color 0.2s ease; }
-.meal-card.eaten { border-left-color: var(--mint); opacity: 0.72; }
-.meal-top { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.35rem; }
-.meal-time-badge { font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; color: #fda4af; background: rgba(225, 29, 46, 0.16); padding: 0.22rem 0.62rem; border-radius: 999px; }
-.meal-card h3 { margin: 0; font-family: var(--font-display); font-size: 1rem; font-weight: 700; color: var(--ink); }
-.meal-card p { margin: 0.25rem 0 0.65rem; font-size: 0.89rem; color: #e4e4e7; }
-.meal-foot { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-.meal-meta-chips { display: flex; gap: 0.38rem; flex-wrap: wrap; }
-.meal-meta-chips .chip { background: var(--surface); }
-.meal-check-btn { border: 1px solid var(--border); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 0.34rem 0.84rem; font: inherit; font-size: 0.74rem; font-weight: 700; cursor: pointer; }
-.meal-check-btn:hover { border-color: var(--coral); }
-.meal-card.eaten .meal-check-btn { background: var(--mint); border-color: var(--mint); color: #052e16; }
+/* ========== STRUCTURED GROUPED DIET TRACKER ========== */
+.meals-card { background: #101014; border-color: rgba(255, 255, 255, 0.08); }
+.meals-header { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 0.95rem; flex-wrap: wrap; }
+.meals-title { margin: 0; font-family: var(--font-display); font-size: 1.55rem; font-weight: 700; letter-spacing: -0.03em; color: var(--ink); }
+.meals-add-btn { box-shadow: 0 6px 20px rgba(225, 29, 46, 0.42); padding: 0.44rem 1.05rem; }
+
+.meals-day-bar {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+  background: #0a0a0d; border: 1px solid var(--border); border-radius: 16px;
+  padding: 4px; margin-bottom: 1.25rem;
+}
+.meals-day-btn {
+  border: 1px solid transparent; background: transparent; color: var(--muted);
+  font: inherit; font-size: 0.82rem; font-weight: 600;
+  padding: 0.48rem 0.6rem; border-radius: 12px; cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+.meals-day-btn:hover { color: var(--ink); }
+.meals-day-btn.active { background: #1d1d24; border-color: rgba(255, 255, 255, 0.12); color: #ffffff; font-weight: 700; }
+
+.meals-groups { display: grid; gap: 1.25rem; }
+.meal-group-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.62rem; }
+.meal-group-label { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 700; font-size: 0.95rem; color: var(--ink); }
+.mg-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.mg-breakfast { background: #f59e0b; }
+.mg-lunch { background: #e11d2e; }
+.mg-dinner { background: #60a5fa; }
+.mg-snacks { background: #22c55e; }
+.meal-group-kcal { font-size: 0.8rem; color: var(--muted); font-family: var(--font-mono); }
+
+.meal-item-list { display: grid; gap: 0.65rem; }
+.meal-row-card {
+  display: grid; grid-template-columns: 60px minmax(0, 1fr) auto;
+  align-items: center; gap: 0.85rem;
+  padding: 0.8rem 0.95rem; border-radius: 18px;
+  background: #0e0e13; border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+.meal-row-card:hover { border-color: rgba(255, 255, 255, 0.16); background: #131319; }
+.meal-thumb {
+  width: 60px; height: 60px; border-radius: 14px; overflow: hidden; flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.08); display: grid; place-items: center; background: #18181f;
+}
+.meal-thumb svg { width: 100%; height: 100%; display: block; }
+.meal-info { min-width: 0; }
+.meal-info h4 { margin: 0; font-size: 0.94rem; font-weight: 700; color: var(--ink); line-height: 1.25; }
+.meal-serving { display: block; font-size: 0.76rem; color: var(--muted); margin: 0.16rem 0 0.35rem; }
+.meal-macros { display: flex; flex-wrap: wrap; gap: 0.52rem; font-size: 0.73rem; font-weight: 700; font-family: var(--font-mono); }
+.m-p { color: #f87171; }
+.m-c { color: #fbbf24; }
+.m-f { color: #60a5fa; }
+.m-fib { color: #34d399; }
+
+.meal-right { display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 0.6rem; align-self: stretch; }
+.meal-kcal-num { font-family: var(--font-display); font-size: 1rem; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.meal-stepper { display: inline-flex; align-items: center; gap: 0.45rem; }
+.step-btn {
+  width: 28px; height: 28px; border-radius: 8px;
+  border: 1px solid var(--border); background: #1b1b22; color: var(--ink);
+  font: inherit; font-size: 0.95rem; font-weight: 700; line-height: 1;
+  cursor: pointer; display: grid; place-items: center;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.step-btn:hover { background: #26262f; border-color: var(--border-strong); }
+.step-btn.step-plus { background: rgba(225, 29, 46, 0.22); border-color: rgba(225, 29, 46, 0.48); color: #ff6b76; }
+.step-btn.step-plus:hover { background: var(--coral); border-color: var(--coral); color: #ffffff; }
+.step-qty { min-width: 16px; text-align: center; font-size: 0.82rem; font-weight: 700; font-family: var(--font-mono); color: var(--ink); }
+
+.meal-empty-box {
+  display: flex; align-items: center; gap: 0.9rem; width: 100%; text-align: left;
+  padding: 1.05rem 1.1rem; border-radius: 18px;
+  background: rgba(255, 255, 255, 0.015); border: 1px dashed rgba(255, 255, 255, 0.14);
+  color: var(--ink); font: inherit; cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+.meal-empty-box:hover { border-color: rgba(225, 29, 46, 0.55); background: rgba(225, 29, 46, 0.05); }
+.meal-empty-plus {
+  width: 42px; height: 42px; border-radius: 12px; background: #1b1b22; color: var(--muted);
+  display: grid; place-items: center; font-size: 1.25rem; flex-shrink: 0;
+}
+.meal-empty-box strong { display: block; font-size: 0.9rem; font-weight: 700; color: var(--ink); }
+.meal-empty-box span { display: block; font-size: 0.77rem; color: var(--muted); margin-top: 0.1rem; }
+
+.add-meal-drawer {
+  background: #0e0e13; border: 1px solid rgba(225, 29, 46, 0.3);
+  border-radius: 20px; padding: 1rem 1.1rem; margin-bottom: 1.15rem;
+  display: grid; gap: 0.75rem;
+}
+.add-meal-drawer input, .add-meal-drawer select { padding: 0.58rem 0.78rem; font-size: 0.84rem; }
+.add-meal-macros-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
+@media (max-width: 520px) {
+  .meal-row-card { grid-template-columns: 50px minmax(0, 1fr) auto; gap: 0.65rem; padding: 0.72rem; }
+  .meal-thumb { width: 50px; height: 50px; }
+  .add-meal-macros-grid { grid-template-columns: repeat(2, 1fr); }
+}
 
 /* ========== AMIT BHAI DARK STAGE ========== */
 .amit-stage-head {
