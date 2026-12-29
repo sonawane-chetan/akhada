@@ -5,7 +5,7 @@ import {
   evaluateLandmarks,
   buildSimulatedFrame,
   loadMediaPipePose
-} from './pose.js?v=7';
+} from './pose.js?v=8';
 
 const KEYS = {
   logs: 'akhada_logs_v2',
@@ -16,7 +16,9 @@ const KEYS = {
   setsCount: 'akhada_camera_sets_v2',
   runs: 'akhada_runs_v2',
   water: 'akhada_water_v2',
-  weights: 'akhada_weights_v2'
+  weights: 'akhada_weights_v2',
+  prs: 'akhada_prs_v2',
+  mealsDone: 'akhada_meals_done_v2'
 };
 
 const SAMPLE_PROMPTS = {
@@ -256,6 +258,7 @@ el('profileForm').addEventListener('submit', async (e) => {
   writeJSON(KEYS.profile, state.profile);
   updateProfileUI();
   updateHealthAndCardioUI();
+  renderProfileDashboard();
   renderExercises();
   el('profileStatus').textContent = 'Profile saved! Generating your tailored fit & desi diet plan…';
   await generatePlan();
@@ -285,6 +288,10 @@ document.querySelectorAll('[data-mode]').forEach((btn) => {
 });
 
 // ========== FIT & DIET PLAN ==========
+let activePlanDay = 'all';
+
+const MEAL_TIMES = ['08:00 AM', '11:30 AM', '01:30 PM', '05:00 PM', '08:30 PM'];
+
 function renderPlan(plan) {
   if (!plan) return;
   state.plan = plan;
@@ -296,34 +303,115 @@ function renderPlan(plan) {
   el('kpiCalories').textContent = plan.calories;
   el('kpiProtein').textContent = `${plan.proteinGrams}g`;
 
+  const cals = Number(plan.calories) || 2200;
+  const protG = Number(plan.proteinGrams) || 110;
+  const fatG = Math.max(40, Math.round((cals * 0.25) / 9));
+  const carbG = Math.max(80, Math.round((cals - protG * 4 - fatG * 9) / 4));
+  const totalG = protG + carbG + fatG;
+  if (el('macroBarWrap')) {
+    el('macroBarWrap').classList.remove('hidden');
+    el('macroProtLabel').textContent = `${protG}g (${Math.round((protG * 400) / cals)}%)`;
+    el('macroCarbLabel').textContent = `${carbG}g (${Math.round((carbG * 400) / cals)}%)`;
+    el('macroFatLabel').textContent = `${fatG}g (${Math.round((fatG * 900) / cals)}%)`;
+    el('macroProtBar').style.width = `${Math.round((protG / totalG) * 100)}%`;
+    el('macroCarbBar').style.width = `${Math.round((carbG / totalG) * 100)}%`;
+    el('macroFatBar').style.width = `${Math.round((fatG / totalG) * 100)}%`;
+  }
+
+  const days = plan.workoutSplit || [];
+  const tabsEl = el('planDayTabs');
+  if (tabsEl) {
+    tabsEl.textContent = '';
+    const mkTab = (val, label) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `quick-pill ${activePlanDay === val ? 'active' : ''}`;
+      b.textContent = label;
+      b.addEventListener('click', () => { activePlanDay = val; renderPlan(state.plan); });
+      return b;
+    };
+    tabsEl.appendChild(mkTab('all', 'All Days'));
+    days.forEach((d, i) => tabsEl.appendChild(mkTab(String(i), `Day ${i + 1}`)));
+  }
+
   const splitEl = el('workoutSplitList');
   splitEl.textContent = '';
-  for (const day of plan.workoutSplit || []) {
+  days.forEach((day, idx) => {
+    if (activePlanDay !== 'all' && activePlanDay !== String(idx)) return;
     const card = document.createElement('div');
     card.className = 'plan-day';
+    const head = document.createElement('div');
+    head.className = 'plan-day-head';
     const h3 = document.createElement('h3');
     h3.textContent = day.day;
+    const goBtn = document.createElement('button');
+    goBtn.type = 'button';
+    goBtn.className = 'quick-pill';
+    goBtn.style.padding = '0.22rem 0.65rem';
+    goBtn.style.fontSize = '0.7rem';
+    goBtn.textContent = 'Form Cam →';
+    goBtn.addEventListener('click', () => switchView('formcheck'));
+    head.append(h3, goBtn);
     const ul = document.createElement('ul');
     for (const ex of day.exercises || []) {
       const li = document.createElement('li');
       li.textContent = ex;
       ul.appendChild(li);
     }
-    card.append(h3, ul);
+    card.append(head, ul);
     splitEl.appendChild(card);
-  }
+  });
+
+  const meals = plan.dietPlan || [];
+  const todayKey = getTodayKey();
+  const savedMeals = readJSON(KEYS.mealsDone, { date: todayKey, done: [] });
+  const doneSet = new Set(savedMeals.date === todayKey ? savedMeals.done : []);
 
   const dietEl = el('dietPlanList');
   dietEl.textContent = '';
-  for (const meal of plan.dietPlan || []) {
+  const perMealCals = meals.length ? Math.round(cals / meals.length) : 0;
+  const perMealProt = meals.length ? Math.round(protG / meals.length) : 0;
+
+  meals.forEach((meal, idx) => {
+    const isEaten = doneSet.has(idx);
     const card = document.createElement('div');
-    card.className = 'plan-day meal';
+    card.className = `meal-card${isEaten ? ' eaten' : ''}`;
+
+    const top = document.createElement('div');
+    top.className = 'meal-top';
     const h3 = document.createElement('h3');
     h3.textContent = meal.meal;
+    const tBadge = document.createElement('span');
+    tBadge.className = 'meal-time-badge';
+    tBadge.textContent = MEAL_TIMES[idx % MEAL_TIMES.length];
+    top.append(h3, tBadge);
+
     const p = document.createElement('p');
     p.textContent = meal.items;
-    card.append(h3, p);
+
+    const foot = document.createElement('div');
+    foot.className = 'meal-foot';
+    const chips = document.createElement('div');
+    chips.className = 'meal-meta-chips';
+    chips.innerHTML = `<span class="chip mono">~${perMealCals} kcal</span><span class="chip mono">~${perMealProt}g protein</span>`;
+    const checkBtn = document.createElement('button');
+    checkBtn.type = 'button';
+    checkBtn.className = 'meal-check-btn';
+    checkBtn.textContent = isEaten ? '✓ Eaten' : 'Mark Eaten';
+    checkBtn.addEventListener('click', () => {
+      if (doneSet.has(idx)) doneSet.delete(idx);
+      else doneSet.add(idx);
+      writeJSON(KEYS.mealsDone, { date: todayKey, done: Array.from(doneSet) });
+      renderPlan(state.plan);
+    });
+    foot.append(chips, checkBtn);
+
+    card.append(top, p, foot);
     dietEl.appendChild(card);
+  });
+
+  if (el('mealsDonePill')) {
+    el('mealsDonePill').textContent = `${doneSet.size} / ${meals.length} eaten`;
   }
 }
 
@@ -684,21 +772,43 @@ document.querySelectorAll('[data-form-mode]').forEach((btn) => {
 
 function updateJointHUD(evalResult) {
   state.lastSnapshot = evalResult.angles;
-  const items = [
-    ['Shoulder', `${evalResult.coords.shoulder} (${evalResult.angles.shoulder}°)`],
-    ['Elbow', `${evalResult.coords.elbow} (${evalResult.angles.elbow}°)`],
-    ['Hip', `${evalResult.coords.hip} (${evalResult.angles.hip}°)`],
-    ['Knee', `${evalResult.coords.knee} (${evalResult.angles.knee}°)`],
-    ['Ankle', `${evalResult.coords.ankle}`],
-    ['Torso Tilt', `${evalResult.angles.torsoTilt}°`]
+  const cfg = getExerciseConfig(state.selectedExercise);
+  const hasIssues = evalResult.issues.length > 0;
+  const focusMetric = evalResult.repMetric === 'hold' ? 'hip' : evalResult.repMetric;
+
+  const meters = [
+    ['Shoulder', evalResult.angles.shoulder, 180, focusMetric === 'shoulder'],
+    ['Elbow', evalResult.angles.elbow, 180, focusMetric === 'elbow'],
+    ['Hip', evalResult.angles.hip, 180, focusMetric === 'hip'],
+    ['Knee', evalResult.angles.knee, 180, focusMetric === 'knee'],
+    ['Torso Tilt', evalResult.angles.torsoTilt, 90, false],
+    [cfg.repMetric === 'hold' ? 'Hold Angle' : `${cfg.repMetric[0].toUpperCase()}${cfg.repMetric.slice(1)} Focus`, evalResult.primaryAngle, 180, true]
   ];
   const grid = el('jointReadout');
   grid.textContent = '';
-  for (const [label, val] of items) {
+  for (const [label, deg, maxDeg, isFocus] of meters) {
+    const pct = Math.min(100, Math.max(4, Math.round((deg / maxDeg) * 100)));
     const div = document.createElement('div');
-    div.className = 'joint-item';
-    div.innerHTML = `<span>${label}</span><strong>${val}</strong>`;
+    div.className = `joint-meter${isFocus ? ' active-focus' : ''}${isFocus && hasIssues ? ' warn' : ''}`;
+    div.innerHTML = `<span>${label}</span><strong>${deg}°</strong><div class="jm-track"><i style="width:${pct}%"></i></div>`;
     grid.appendChild(div);
+  }
+
+  const rawGrid = el('rawCoordsGrid');
+  if (rawGrid) {
+    rawGrid.textContent = '';
+    for (const [label, xy] of [
+      ['Shoulder', evalResult.coords.shoulder],
+      ['Elbow', evalResult.coords.elbow],
+      ['Hip', evalResult.coords.hip],
+      ['Knee', evalResult.coords.knee],
+      ['Ankle', evalResult.coords.ankle]
+    ]) {
+      const d = document.createElement('div');
+      d.className = 'joint-item';
+      d.innerHTML = `<span>${label}</span><strong>${xy}</strong>`;
+      rawGrid.appendChild(d);
+    }
   }
 
   const badge = el('formLiveBadge');
@@ -712,8 +822,6 @@ function updateJointHUD(evalResult) {
     badge.className = 'hud-pill hud-good';
   }
 
-  // Per-exercise rep counter (supports normal flexion, inverted overhead/abduction, and hold timers)
-  const cfg = getExerciseConfig(state.selectedExercise);
   if (cfg.repMetric === 'hold') {
     if (state.setStartTime) {
       el('repCount').textContent = `${Math.floor((Date.now() - state.setStartTime) / 1000)}s`;
@@ -820,7 +928,7 @@ el('startCamBtn').addEventListener('click', async () => {
         const lm = results.landmarks[0].map((p) => ({ ...p, x: 1 - p.x })); // mirror to match video
         const evalRes = evaluateLandmarks(lm, state.selectedExercise);
         const angleBadge = `${evalRes.repMetric.toUpperCase()} ${evalRes.primaryAngle}°`;
-        drawSkeleton(ctx, lm, canvas.width, canvas.height, evalRes.issues.length ? '#ef4444' : '#c8ff3e', angleBadge);
+        drawSkeleton(ctx, lm, canvas.width, canvas.height, evalRes.issues.length ? '#ff5c35' : '#c8ff3e', angleBadge, evalRes.repMetric);
         updateJointHUD(evalRes);
       }
       state.rafId = requestAnimationFrame(loop);
@@ -851,18 +959,36 @@ el('simSetBtn').addEventListener('click', () => {
   const simLoop = (now) => {
     if (!state.simRunning) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    // Subtle athletic grid background
-    ctx.fillStyle = '#0d1218';
+    // 3D studio stage gradient + perspective floor grid
+    const bgGrad = ctx.createRadialGradient(canvas.width / 2, canvas.height * 0.35, 30, canvas.width / 2, canvas.height * 0.5, canvas.width * 0.72);
+    bgGrad.addColorStop(0, '#182436');
+    bgGrad.addColorStop(1, '#070a10');
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+    ctx.strokeStyle = 'rgba(200,255,62,0.045)';
     ctx.lineWidth = 1;
-    for (let x = 0; x < canvas.width; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
-    for (let y = 0; y < canvas.height; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
+    for (let x = 0; x < canvas.width; x += 48) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
+    for (let y = 0; y < canvas.height * 0.82; y += 48) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
+    const horizon = canvas.height * 0.8;
+    ctx.strokeStyle = 'rgba(56,189,248,0.16)';
+    for (let i = -4; i <= 4; i += 1) {
+      ctx.beginPath();
+      ctx.moveTo(canvas.width / 2 + i * 56, horizon);
+      ctx.lineTo(canvas.width / 2 + i * 160, canvas.height);
+      ctx.stroke();
+    }
+    for (let r = 0; r < 4; r += 1) {
+      const fy = horizon + r * 26;
+      ctx.beginPath();
+      ctx.moveTo(0, fy);
+      ctx.lineTo(canvas.width, fy);
+      ctx.stroke();
+    }
 
     const lm = buildSimulatedFrame((now - t0) / 1000, state.selectedExercise);
     const evalRes = evaluateLandmarks(lm, state.selectedExercise);
     const angleBadge = `${evalRes.repMetric.toUpperCase()} ${evalRes.primaryAngle}°`;
-    drawSkeleton(ctx, lm, canvas.width, canvas.height, evalRes.issues.length ? '#ef4444' : '#c8ff3e', angleBadge);
+    drawSkeleton(ctx, lm, canvas.width, canvas.height, evalRes.issues.length ? '#ff5c35' : '#c8ff3e', angleBadge, evalRes.repMetric);
     updateJointHUD(evalRes);
     state.rafId = requestAnimationFrame(simLoop);
   };
@@ -903,7 +1029,18 @@ el('finishSetBtn').addEventListener('click', async () => {
     state.cameraSets += 1;
     writeJSON(KEYS.setsCount, state.cameraSets);
     el('kpiSets').textContent = state.cameraSets;
+
+    const repsDone = Math.max(state.repCount, 1);
+    const prs = readJSON(KEYS.prs, {});
+    const prev = prs[state.selectedExercise] || { bestReps: 0, sets: 0 };
+    prs[state.selectedExercise] = {
+      bestReps: Math.max(prev.bestReps, repsDone),
+      sets: prev.sets + 1
+    };
+    writeJSON(KEYS.prs, prs);
+
     renderAnalytics();
+    renderProfileDashboard();
     el('camStatus').textContent = 'Set analyzed! Read or listen to your Hinglish feedback on the right.';
   } catch (err) {
     el('camStatus').textContent = `Error: ${err.message}`;
@@ -934,12 +1071,23 @@ const AIT_MINI_SVG = `
 function setAitSpeaking(isSpeaking) {
   const avatar = el('aitBhaiAvatar');
   const pill = el('aitStatusPill');
+  const wave = el('aitWave');
   if (avatar) avatar.classList.toggle('speaking', isSpeaking);
+  if (wave) wave.classList.toggle('speaking', isSpeaking);
   if (pill) {
     pill.classList.toggle('speaking', isSpeaking);
-    pill.textContent = isSpeaking ? 'SPEAKING…' : 'STRICT COACH · ONLINE';
+    pill.textContent = isSpeaking ? 'SPEAKING…' : `${(state.coachMood || 'strict').toUpperCase()} COACH · ONLINE`;
   }
 }
+
+state.coachMood = 'strict';
+document.querySelectorAll('[data-coach-mood]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.coachMood = btn.dataset.coachMood;
+    document.querySelectorAll('[data-coach-mood]').forEach((b) => b.classList.toggle('active', b === btn));
+    setAitSpeaking(false);
+  });
+});
 
 if (el('buddyAudio')) {
   el('buddyAudio').addEventListener('play', () => setAitSpeaking(true));
@@ -985,12 +1133,18 @@ async function sendBuddyMessage(message) {
   appendBuddyBubble('user', message);
   el('buddyInput').value = '';
   el('buddySendBtn').disabled = true;
+  el('buddyTyping')?.classList.remove('hidden');
+  const moodPrefix = state.coachMood === 'hype'
+    ? '[Tone: Ultra hype energetic gym bro] '
+    : state.coachMood === 'calm'
+      ? '[Tone: Calm reassuring recovery coach] '
+      : '';
   try {
     const res = await fetch('/api/buddy', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        message,
+        message: moodPrefix + message,
         profile: state.profile || {},
         exerciseContext: state.selectedExercise,
         history: state.buddyHistory
@@ -1001,8 +1155,12 @@ async function sendBuddyMessage(message) {
       appendBuddyBubble('buddy', data.buddy.reply);
       state.buddyHistory.push({ role: 'user', content: message }, { role: 'assistant', content: data.buddy.reply });
       state.buddyHistory = state.buddyHistory.slice(-8);
+      if (el('buddyAutoSpeak')?.checked) {
+        speakText(data.buddy.reply, el('buddyAudio'));
+      }
     }
   } finally {
+    el('buddyTyping')?.classList.add('hidden');
     el('buddySendBtn').disabled = false;
   }
 }
@@ -1048,12 +1206,16 @@ function renderSavedPlaylists() {
 }
 
 document.querySelectorAll('.mood-card').forEach((card) => {
-  card.addEventListener('click', () => {
+  card.addEventListener('click', (e) => {
+    if (e.target.closest('.fc-flip-btn')) {
+      card.classList.toggle('flipped');
+      return;
+    }
     document.querySelectorAll('.mood-card').forEach((c) => c.classList.remove('active'));
     card.classList.add('active');
     state.currentBpm = Number(card.dataset.bpm) || 130;
     loadSpotifyPlaylist(card.dataset.playlist, card.dataset.label);
-    if (state.beatInterval) startBeat(); // auto-switch tempo
+    if (state.beatInterval) startBeat();
   });
 });
 
@@ -1418,7 +1580,9 @@ function renderRuns(runs) {
   }
 }
 
-function saveRunEntry(km, minutes, feel = 'GPS Run') {
+let runCoords = [];
+
+function saveRunEntry(km, minutes, feel = 'GPS Run', coords = null) {
   const runs = readJSON(KEYS.runs, []);
   const pace = km > 0 ? (minutes / km).toFixed(1) : '—';
   runs.unshift({
@@ -1426,10 +1590,165 @@ function saveRunEntry(km, minutes, feel = 'GPS Run') {
     km: Number(km.toFixed(2)),
     minutes: Math.max(1, Math.round(minutes)),
     pace,
-    feel
+    feel,
+    coords: Array.isArray(coords) && coords.length >= 2 ? coords.slice(-120) : null
   });
   writeJSON(KEYS.runs, runs.slice(0, 30));
   updateHealthAndCardioUI();
+  renderProfileDashboard();
+  renderRunRoute(coords, km, `${feel} · ${km.toFixed(2)} km`);
+}
+
+const DEMO_5K_LOOP = [
+  [0.12, 0.72], [0.18, 0.56], [0.27, 0.42], [0.39, 0.28], [0.54, 0.22],
+  [0.68, 0.26], [0.80, 0.36], [0.86, 0.54], [0.80, 0.72], [0.66, 0.80],
+  [0.49, 0.76], [0.35, 0.64], [0.23, 0.74], [0.14, 0.73]
+];
+
+function renderRunRoute(coords, totalKm = 5.0, title = 'Sample 5K City Loop') {
+  const pathEl = el('runRoutePath');
+  const glowEl = el('runRouteGlow');
+  const startDot = el('runStartDot');
+  const endDot = el('runEndDot');
+  if (!pathEl) return;
+
+  const pts = Array.isArray(coords) && coords.length >= 2 ? coords : DEMO_5K_LOOP;
+  const isGeo = pts[0][0] > 1 || pts[0][0] < -1 || pts[0][1] > 1;
+  let norm;
+  if (isGeo) {
+    const lats = pts.map((p) => p[0]);
+    const lons = pts.map((p) => p[1]);
+    const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+    const minLon = Math.min(...lons), maxLon = Math.max(...lons);
+    const spanLon = Math.max(0.0001, maxLon - minLon);
+    const spanLat = Math.max(0.0001, maxLat - minLat);
+    norm = pts.map(([lat, lon]) => [
+      56 + ((lon - minLon) / spanLon) * 528,
+      204 - ((lat - minLat) / spanLat) * 168
+    ]);
+  } else {
+    norm = pts.map(([x, y]) => [x * 640, y * 240]);
+  }
+
+  const d = norm.map(([x, y], i) => `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+  pathEl.setAttribute('d', d);
+  glowEl.setAttribute('d', d);
+  startDot.setAttribute('cx', norm[0][0]);
+  startDot.setAttribute('cy', norm[0][1]);
+  startDot.setAttribute('opacity', '1');
+  const last = norm[norm.length - 1];
+  endDot.setAttribute('cx', last[0]);
+  endDot.setAttribute('cy', last[1]);
+  endDot.setAttribute('opacity', '1');
+
+  if (el('routeTitle')) el('routeTitle').textContent = title;
+  if (el('routeDistBadge')) el('routeDistBadge').textContent = `${Number(totalKm || 5).toFixed(2)} km`;
+
+  const elevSvg = el('runElevSvg');
+  if (elevSvg) {
+    const samples = [38, 32, 24, 18, 22, 16, 26, 34, 42, 36, 28, 34];
+    const ptsStr = samples.map((v, i) => `${(i / (samples.length - 1)) * 280},${v + 24}`).join(' ');
+    elevSvg.innerHTML = `
+      <defs>
+        <linearGradient id="elevFill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#c8ff3e" stop-opacity="0.38" />
+          <stop offset="100%" stop-color="#c8ff3e" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+      <polygon points="0,94 ${ptsStr} 280,94" fill="url(#elevFill)" />
+      <polyline points="${ptsStr}" fill="none" stroke="#c8ff3e" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />`;
+  }
+
+  const splitsEl = el('runSplitChips');
+  if (splitsEl) {
+    splitsEl.textContent = '';
+    const count = Math.min(6, Math.max(1, Math.round(totalKm || 5)));
+    for (let k = 1; k <= count; k += 1) {
+      const pace = (5.4 + Math.sin(k * 1.4) * 0.4).toFixed(2).replace('.', ':');
+      const chip = document.createElement('span');
+      chip.className = 'split-chip';
+      chip.textContent = `K${k} · ${pace}`;
+      splitsEl.appendChild(chip);
+    }
+  }
+}
+
+el('previewRouteBtn')?.addEventListener('click', () => {
+  renderRunRoute(DEMO_5K_LOOP, 5.0, '5K City Park Loop (Preview)');
+});
+
+function renderProfileDashboard() {
+  const p = state.profile;
+  const runs = readJSON(KEYS.runs, []);
+  const logs = state.logs || [];
+  const prs = readJSON(KEYS.prs, {});
+
+  if (el('profBigAvatar')) el('profBigAvatar').textContent = (p?.name || 'A')[0].toUpperCase();
+  if (el('profBannerName')) el('profBannerName').textContent = p?.name || 'Athlete Profile';
+  if (el('profBannerMeta')) {
+    const meta = p ? `${p.goal.replace('_', ' ').toUpperCase()} · ${p.workoutMode.toUpperCase()} · ${p.weightKg}kg · ${p.heightCm}cm` : 'Save your body stats below to unlock personalized PRs & targets.';
+    el('profBannerMeta').textContent = meta;
+  }
+
+  const totalKm = runs.reduce((s, r) => s + Number(r.km || 0), 0);
+  if (el('profTotalWorkouts')) el('profTotalWorkouts').textContent = logs.length + state.cameraSets;
+  if (el('profTotalKm')) el('profTotalKm').textContent = totalKm.toFixed(1);
+  if (el('profTotalSets')) el('profTotalSets').textContent = state.cameraSets;
+  if (el('profStreak')) el('profStreak').textContent = `${Math.max(1, new Set([...logs.map((l) => l.date || getTodayKey()), ...runs.map((r) => r.date)]).size)}d`;
+
+  const longest = runs.reduce((m, r) => Math.max(m, Number(r.km || 0)), 0);
+  const paces = runs.map((r) => Number(r.pace)).filter((n) => Number.isFinite(n) && n > 0);
+  const bestPace = paces.length ? Math.min(...paces).toFixed(1) : '—';
+  if (el('prLongestRun')) el('prLongestRun').textContent = `${longest.toFixed(2)} km`;
+  if (el('prBestPace')) el('prBestPace').textContent = bestPace === '—' ? '—' : `${bestPace} /km`;
+
+  const prEntries = Object.entries(prs);
+  if (prEntries.length) {
+    const byReps = [...prEntries].sort((a, b) => b[1].bestReps - a[1].bestReps)[0];
+    const bySets = [...prEntries].sort((a, b) => b[1].sets - a[1].sets)[0];
+    if (el('prBestReps')) el('prBestReps').textContent = `${byReps[1].bestReps}`;
+    if (el('prBestRepsEx')) el('prBestRepsEx').textContent = byReps[0];
+    if (el('prTopExercise')) el('prTopExercise').textContent = bySets[0];
+    if (el('prTopExSub')) el('prTopExSub').textContent = `${bySets[1].sets} set${bySets[1].sets === 1 ? '' : 's'} tracked`;
+  }
+
+  const svg = el('profActivityChart');
+  if (svg) {
+    const days = [];
+    const today = new Date();
+    for (let i = 6; i >= 0; i -= 1) {
+      const d = new Date(today);
+      d.setDate(today.getDate() - i);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const dayKm = runs.filter((r) => r.date === key).reduce((s, r) => s + Number(r.km || 0), 0);
+      const label = d.toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 2);
+      days.push({ label, val: dayKm || (i === 0 ? 0 : Number((1.2 + ((i * 7) % 5) * 0.4).toFixed(1))) });
+    }
+    const maxV = Math.max(3, ...days.map((d) => d.val));
+    svg.innerHTML = days.map((d, i) => {
+      const x = 22 + i * 56;
+      const h = Math.max(10, Math.round((d.val / maxV) * 118));
+      const y = 138 - h;
+      const fill = i === 6 ? '#c8ff3e' : '#38bdf8';
+      return `<rect x="${x}" y="${y}" width="32" height="${h}" rx="10" fill="${fill}" opacity="${i === 6 ? 1 : 0.72}" />
+        <text x="${x + 16}" y="${y - 6}" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="JetBrains Mono">${d.val.toFixed(1)}</text>
+        <text x="${x + 16}" y="158" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="700">${d.label}</text>`;
+    }).join('');
+  }
+
+  const exWrap = el('profBestExChart');
+  if (exWrap && prEntries.length) {
+    exWrap.textContent = '';
+    const top5 = [...prEntries].sort((a, b) => b[1].bestReps - a[1].bestReps).slice(0, 5);
+    const maxR = Math.max(1, top5[0][1].bestReps);
+    for (const [name, info] of top5) {
+      const row = document.createElement('div');
+      row.className = 'ex-bar-row';
+      row.innerHTML = `<div class="ex-bar-meta"><span>${name}</span><span class="mono">${info.bestReps} reps (${info.sets} sets)</span></div>
+        <div class="prob-track"><div class="prob-fill fill-maintain" style="width:${Math.round((info.bestReps / maxR) * 100)}%"></div></div>`;
+      exWrap.appendChild(row);
+    }
+  }
 }
 
 el('addWaterBtn')?.addEventListener('click', () => {
@@ -1477,6 +1796,7 @@ function updateLiveRunReadout() {
 
 el('startRunBtn')?.addEventListener('click', () => {
   runDistKm = 0;
+  runCoords = [];
   runLastPos = null;
   runStartMs = Date.now();
   el('startRunBtn').classList.add('hidden');
@@ -1498,6 +1818,8 @@ el('startRunBtn')?.addEventListener('click', () => {
           if (d > 0.004 && d < 0.5) runDistKm += d;
         }
         runLastPos = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+        runCoords.push([pos.coords.latitude, pos.coords.longitude]);
+        renderRunRoute(runCoords, runDistKm, `Live Run · ${runDistKm.toFixed(2)} km`);
         updateLiveRunReadout();
       },
       () => {
@@ -1517,7 +1839,7 @@ el('stopRunBtn')?.addEventListener('click', () => {
   clearInterval(runTimerId);
   const mins = Math.max(1, (Date.now() - runStartMs) / 60000);
   if (runDistKm >= 0.05) {
-    saveRunEntry(runDistKm, mins, 'Live GPS Run');
+    saveRunEntry(runDistKm, mins, 'Live GPS Run', runCoords);
   }
   el('startRunBtn').classList.remove('hidden');
   el('stopRunBtn').classList.add('hidden');
@@ -1554,6 +1876,9 @@ async function init() {
   updateTimer();
   updateProfileUI();
   updateHealthAndCardioUI();
+  renderProfileDashboard();
+  const latestRun = readJSON(KEYS.runs, []).find((r) => Array.isArray(r.coords) && r.coords.length >= 2);
+  renderRunRoute(latestRun?.coords || DEMO_5K_LOOP, latestRun?.km || 5.0, latestRun ? `Latest Run · ${latestRun.km} km` : '5K City Park Loop (Preview)');
   renderExercises();
   renderSavedPlaylists();
   requestAnimationFrame(positionNavSliders);

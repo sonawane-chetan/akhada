@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=9" />
+  <link rel="stylesheet" href="/styles.css?v=10" />
 </head>
 <body>
   <!-- Sticky Top Navigation Bar -->
@@ -19,21 +19,21 @@
         <svg class="brand-logo" viewBox="0 0 64 64" width="42" height="42" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <defs>
             <linearGradient id="navLogoBg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#1E2025" />
-              <stop offset="100%" stop-color="#0F1013" />
+              <stop offset="0%" stop-color="#191E28" />
+              <stop offset="100%" stop-color="#090B0F" />
             </linearGradient>
-            <linearGradient id="navLogoEmber" x1="12" y1="52" x2="52" y2="12" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#D84A24" />
-              <stop offset="55%" stop-color="#F06438" />
-              <stop offset="100%" stop-color="#FF9561" />
+            <linearGradient id="navLogoEmber" x1="14" y1="52" x2="50" y2="10" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#84CC16" />
+              <stop offset="55%" stop-color="#C8FF3E" />
+              <stop offset="100%" stop-color="#E9FF9E" />
             </linearGradient>
           </defs>
           <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#navLogoBg)" />
-          <rect x="3" y="3" width="58" height="58" rx="15" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="1.5" />
-          <path d="M16 49L29.1 14.2C29.7 12.6 31.1 11.5 32.8 11.5H33.2C34.9 11.5 36.3 12.6 36.9 14.2L50 49H40.8L33 26.8L25.2 49H16Z" fill="url(#navLogoEmber)" />
-          <path d="M22.5 38.5H43.5L41 44.5H25L22.5 38.5Z" fill="#0F1013" />
-          <rect x="25.5" y="39.5" width="15" height="4" rx="2" fill="#FFFFFF" />
-          <circle cx="33" cy="20.5" r="2.2" fill="#FFFFFF" fill-opacity="0.92" />
+          <rect x="3" y="3" width="58" height="58" rx="15" stroke="#C8FF3E" stroke-opacity="0.28" stroke-width="1.5" />
+          <path d="M15.5 49L28.8 14.2C29.4 12.6 30.8 11.5 32.5 11.5H33C34.7 11.5 36.1 12.6 36.7 14.2L50 49H40.6L32.8 26.5L25 49H15.5Z" fill="url(#navLogoEmber)" />
+          <path d="M22.2 38.5H43.4L40.8 44.5H24.8L22.2 38.5Z" fill="#0A0C10" />
+          <rect x="25.2" y="39.5" width="15.2" height="4" rx="2" fill="#FFFFFF" />
+          <circle cx="32.8" cy="20.4" r="2.6" fill="#FF5C35" />
         </svg>
         <div>
           <span class="brand-title">AKHADA</span>
@@ -450,17 +450,27 @@
         <div class="stack-lg">
           <div class="card">
             <div class="card-head tight">
-              <h2>Live Joint Coordinates</h2>
-              <span class="chip mono">x, y &amp; angle°</span>
+              <h2>Live Joint Telemetry</h2>
+              <span class="chip mono">3D POSE · ANGLE°</span>
             </div>
-            <div id="jointReadout" class="joint-grid mono">
-              <div class="joint-item"><span>Shoulder</span><strong>—</strong></div>
-              <div class="joint-item"><span>Elbow</span><strong>—</strong></div>
-              <div class="joint-item"><span>Hip</span><strong>—</strong></div>
-              <div class="joint-item"><span>Knee</span><strong>—</strong></div>
-              <div class="joint-item"><span>Ankle</span><strong>—</strong></div>
-              <div class="joint-item"><span>Torso Tilt</span><strong>—</strong></div>
+            <div id="jointReadout" class="joint-telemetry">
+              <div class="joint-meter"><span>Shoulder</span><strong>—°</strong><div class="jm-track"><i style="width:0%"></i></div></div>
+              <div class="joint-meter"><span>Elbow</span><strong>—°</strong><div class="jm-track"><i style="width:0%"></i></div></div>
+              <div class="joint-meter"><span>Hip</span><strong>—°</strong><div class="jm-track"><i style="width:0%"></i></div></div>
+              <div class="joint-meter"><span>Knee</span><strong>—°</strong><div class="jm-track"><i style="width:0%"></i></div></div>
+              <div class="joint-meter"><span>Torso Tilt</span><strong>—°</strong><div class="jm-track"><i style="width:0%"></i></div></div>
+              <div class="joint-meter"><span>Active Focus</span><strong>Ready</strong><div class="jm-track"><i style="width:100%"></i></div></div>
             </div>
+            <details class="coords-drawer">
+              <summary>Show raw (x, y) coordinates</summary>
+              <div id="rawCoordsGrid" class="joint-grid mono" style="margin-top:0.6rem;">
+                <div class="joint-item"><span>Shoulder</span><strong>—</strong></div>
+                <div class="joint-item"><span>Elbow</span><strong>—</strong></div>
+                <div class="joint-item"><span>Hip</span><strong>—</strong></div>
+                <div class="joint-item"><span>Knee</span><strong>—</strong></div>
+                <div class="joint-item"><span>Ankle</span><strong>—</strong></div>
+              </div>
+            </details>
             <div class="sub-box">
               <span class="mini-label">LIVE FORM ALERTS THIS SET</span>
               <ul id="mistakeList" class="mistake-list">
@@ -522,6 +532,57 @@
           <div id="cardioProgressFill" class="prob-fill fill-push" style="width:0%"></div>
         </div>
         <p id="cardioPlanNote" class="muted" style="margin-top:0.6rem;">Complete your Profile to get a personalized daily km target.</p>
+      </div>
+
+      <!-- Strava-Inspired Route Map & Splits -->
+      <div class="card route-card" style="margin-bottom:1.25rem;">
+        <div class="card-head tight">
+          <div>
+            <p class="eyebrow">ROUTE MAP &amp; KM SPLITS</p>
+            <h2 id="routeTitle">Your Run Route Trace</h2>
+          </div>
+          <div class="btn-row">
+            <span id="routeDistBadge" class="chip mono">5.00 km loop</span>
+            <button type="button" id="previewRouteBtn" class="btn btn-outline btn-sm">Preview 5K Route</button>
+          </div>
+        </div>
+        <div class="route-layout">
+          <div class="route-map-wrap">
+            <svg id="runRouteSvg" class="route-svg" viewBox="0 0 640 240" role="img" aria-label="Running route path map">
+              <defs>
+                <linearGradient id="routeStroke" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#FF5C35" />
+                  <stop offset="55%" stop-color="#F59E0B" />
+                  <stop offset="100%" stop-color="#C8FF3E" />
+                </linearGradient>
+                <pattern id="topoGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+                  <path d="M 32 0 L 0 0 0 32" fill="none" stroke="rgba(255,255,255,0.045)" stroke-width="1" />
+                </pattern>
+              </defs>
+              <rect width="640" height="240" fill="url(#topoGrid)" />
+              <path d="M-10 185 Q130 140 260 175 T520 130 T660 165" fill="none" stroke="rgba(56,189,248,0.08)" stroke-width="2" />
+              <path d="M-10 75 Q180 110 340 60 T660 95" fill="none" stroke="rgba(56,189,248,0.07)" stroke-width="1.5" />
+              <path id="runRouteGlow" d="" fill="none" stroke="#FF5C35" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity="0.2" />
+              <path id="runRoutePath" d="" fill="none" stroke="url(#routeStroke)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+              <circle id="runStartDot" cx="0" cy="0" r="7" fill="#C8FF3E" stroke="#0A0C10" stroke-width="3" opacity="0" />
+              <circle id="runEndDot" cx="0" cy="0" r="8" fill="#FF5C35" stroke="#ffffff" stroke-width="2.5" opacity="0" />
+            </svg>
+            <div class="route-overlay-legend">
+              <span><i class="dot dot-volt"></i> Start</span>
+              <span><i class="dot dot-coral"></i> Finish / Live</span>
+            </div>
+          </div>
+          <div class="route-side">
+            <div>
+              <span class="mini-label">PACE / ELEVATION PROFILE</span>
+              <svg id="runElevSvg" class="elev-svg" viewBox="0 0 280 96" aria-hidden="true"></svg>
+            </div>
+            <div>
+              <span class="mini-label">KM SPLITS</span>
+              <div id="runSplitChips" class="split-chip-grid"></div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="grid-2">
@@ -613,11 +674,35 @@
         </div>
       </div>
 
+      <!-- Daily Macro Breakdown Bar -->
+      <div id="macroBarWrap" class="card macro-card hidden" style="margin-bottom:1.25rem;">
+        <div class="card-head tight">
+          <h2>Daily Macro Breakdown</h2>
+          <span class="chip">Desi Nutrition Target</span>
+        </div>
+        <div class="macro-bars">
+          <div class="macro-col">
+            <div class="prob-meta"><span>Protein</span><strong id="macroProtLabel" class="mono">—</strong></div>
+            <div class="prob-track"><div id="macroProtBar" class="prob-fill fill-push" style="width:0%"></div></div>
+          </div>
+          <div class="macro-col">
+            <div class="prob-meta"><span>Carbs</span><strong id="macroCarbLabel" class="mono">—</strong></div>
+            <div class="prob-track"><div id="macroCarbBar" class="prob-fill fill-teal" style="width:0%"></div></div>
+          </div>
+          <div class="macro-col">
+            <div class="prob-meta"><span>Healthy Fats</span><strong id="macroFatLabel" class="mono">—</strong></div>
+            <div class="prob-track"><div id="macroFatBar" class="prob-fill fill-cyan" style="width:0%"></div></div>
+          </div>
+        </div>
+      </div>
+
       <div class="grid-2">
         <div class="card">
           <div class="card-head tight">
             <h2>Weekly Workout Split</h2>
+            <span class="chip">4-Day Plan</span>
           </div>
+          <div id="planDayTabs" class="chip-row" style="margin-bottom:0.85rem;"></div>
           <div id="workoutSplitList" class="split-list">
             <p class="muted">Click <strong>Generate My Plan</strong> to build your tailored workout split.</p>
           </div>
@@ -626,9 +711,9 @@
         <div class="card">
           <div class="card-head tight">
             <h2>Desi Indian Diet Plan</h2>
-            <span class="chip">Home-Friendly</span>
+            <span id="mealsDonePill" class="chip mono">0 / 4 eaten</span>
           </div>
-          <div id="dietPlanList" class="split-list">
+          <div id="dietPlanList" class="meal-timeline">
             <p class="muted">Click <strong>Generate My Plan</strong> to get high-protein Indian meals matching your diet type.</p>
           </div>
         </div>
@@ -637,39 +722,30 @@
 
     <!-- ========== VIEW 4: AMIT BHAI ========== -->
     <section id="view-buddy" class="view" aria-label="Amit Bhai Hinglish Coach">
-      <div class="section-head">
+      <div class="section-head amit-stage-head">
         <div class="ait-header">
           <div id="aitBhaiAvatar" class="ait-avatar-wrap" aria-label="Amit Bhai mascot">
             <span class="ait-ring" aria-hidden="true"></span>
             <svg class="ait-svg" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Amit Bhai coach mascot face">
-              <circle cx="60" cy="60" r="56" fill="#1E1F22" />
-              <circle cx="60" cy="60" r="51" fill="#2A2B2F" />
-              <!-- Ears -->
+              <circle cx="60" cy="60" r="56" fill="#0F131A" />
+              <circle cx="60" cy="60" r="51" fill="#1B2230" />
               <rect x="19" y="54" width="12" height="22" rx="6" fill="#D89A72" />
               <rect x="89" y="54" width="12" height="22" rx="6" fill="#D89A72" />
-              <!-- Head silhouette -->
               <rect x="28" y="26" width="64" height="72" rx="30" fill="#E8AE84" />
-              <!-- Hair cap -->
-              <path d="M28 50C28 31 41 21 60 21C79 21 92 31 92 50V44H28V50Z" fill="#141414" />
-              <!-- Terracotta gym headband -->
-              <rect x="25" y="38" width="70" height="12" rx="6" fill="#D85B38" />
-              <rect x="33" y="42" width="54" height="3" rx="1.5" fill="#F29E82" opacity="0.7" />
-              <!-- Strict focused eyebrows -->
-              <path d="M38 59L54 63" stroke="#141414" stroke-width="5" stroke-linecap="round" />
-              <path d="M82 59L66 63" stroke="#141414" stroke-width="5" stroke-linecap="round" />
-              <!-- Blinking eyes -->
+              <path d="M28 50C28 31 41 21 60 21C79 21 92 31 92 50V44H28V50Z" fill="#0A0C10" />
+              <rect x="25" y="38" width="70" height="12" rx="6" fill="#C8FF3E" />
+              <rect x="33" y="42" width="54" height="3" rx="1.5" fill="#FFFFFF" opacity="0.55" />
+              <path d="M38 59L54 63" stroke="#0A0C10" stroke-width="5" stroke-linecap="round" />
+              <path d="M82 59L66 63" stroke="#0A0C10" stroke-width="5" stroke-linecap="round" />
               <g class="ait-eyes">
-                <circle cx="46" cy="69" r="4.5" fill="#141414" />
-                <circle cx="74" cy="69" r="4.5" fill="#141414" />
+                <circle cx="46" cy="69" r="4.5" fill="#0A0C10" />
+                <circle cx="74" cy="69" r="4.5" fill="#0A0C10" />
                 <circle cx="47.5" cy="67.5" r="1.4" fill="#FFFFFF" />
                 <circle cx="75.5" cy="67.5" r="1.4" fill="#FFFFFF" />
               </g>
-              <!-- Stylized beard / jawline -->
-              <path d="M31 75C31 90 42 100 60 100C78 100 89 90 89 75L84 74C82 84 73 91 60 91C47 91 38 84 36 74L31 75Z" fill="#141414" />
-              <!-- Bold mustache -->
-              <path d="M44 82C49 77.5 55 78.5 60 81C65 78.5 71 77.5 76 82" stroke="#141414" stroke-width="5" stroke-linecap="round" />
-              <!-- Animated mouth -->
-              <rect class="ait-mouth" x="51" y="85" width="18" height="4.5" rx="2.25" fill="#EFEFED" />
+              <path d="M31 75C31 90 42 100 60 100C78 100 89 90 89 75L84 74C82 84 73 91 60 91C47 91 38 84 36 74L31 75Z" fill="#0A0C10" />
+              <path d="M44 82C49 77.5 55 78.5 60 81C65 78.5 71 77.5 76 82" stroke="#0A0C10" stroke-width="5" stroke-linecap="round" />
+              <rect class="ait-mouth" x="51" y="85" width="18" height="4.5" rx="2.25" fill="#FFFFFF" />
             </svg>
           </div>
           <div>
@@ -678,8 +754,24 @@
               <span id="aitStatusPill" class="ait-status-pill">STRICT COACH · ONLINE</span>
             </div>
             <h1>Amit Bhai</h1>
-            <p class="muted">Feeling lazy? Tempted to skip? Talk by voice or text — Amit Bhai keeps you locked in.</p>
+            <div class="ait-wave-row">
+              <div id="aitWave" class="ait-wave" aria-hidden="true">
+                <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              </div>
+              <p class="muted" style="margin:0;">Talk by voice or text — Amit Bhai keeps you locked in.</p>
+            </div>
           </div>
+        </div>
+        <div class="amit-controls">
+          <div class="segmented" role="group" aria-label="Coach attitude mode">
+            <button type="button" class="seg-btn active" data-coach-mood="strict">Strict</button>
+            <button type="button" class="seg-btn" data-coach-mood="hype">Hype</button>
+            <button type="button" class="seg-btn" data-coach-mood="calm">Calm</button>
+          </div>
+          <label class="autospeak-toggle">
+            <input type="checkbox" id="buddyAutoSpeak" />
+            <span>Auto-Speak</span>
+          </label>
         </div>
       </div>
 
@@ -688,28 +780,43 @@
           <div class="bubble bubble-buddy">
             <div class="buddy-bubble-head">
               <svg class="ait-mini-avatar" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                <circle cx="60" cy="60" r="56" fill="#1E1F22" />
+                <circle cx="60" cy="60" r="56" fill="#0F131A" />
                 <rect x="28" y="26" width="64" height="72" rx="30" fill="#E8AE84" />
-                <path d="M28 50C28 31 41 21 60 21C79 21 92 31 92 50V44H28V50Z" fill="#141414" />
-                <rect x="25" y="38" width="70" height="12" rx="6" fill="#D85B38" />
-                <path d="M38 59L54 63" stroke="#141414" stroke-width="5" stroke-linecap="round" />
-                <path d="M82 59L66 63" stroke="#141414" stroke-width="5" stroke-linecap="round" />
-                <circle cx="46" cy="69" r="4.5" fill="#141414" />
-                <circle cx="74" cy="69" r="4.5" fill="#141414" />
-                <path d="M31 75C31 90 42 100 60 100C78 100 89 90 89 75L84 74C82 84 73 91 60 91C47 91 38 84 36 74L31 75Z" fill="#141414" />
-                <rect x="51" y="85" width="18" height="4.5" rx="2.25" fill="#EFEFED" />
+                <path d="M28 50C28 31 41 21 60 21C79 21 92 31 92 50V44H28V50Z" fill="#0A0C10" />
+                <rect x="25" y="38" width="70" height="12" rx="6" fill="#C8FF3E" />
+                <path d="M38 59L54 63" stroke="#0A0C10" stroke-width="5" stroke-linecap="round" />
+                <path d="M82 59L66 63" stroke="#0A0C10" stroke-width="5" stroke-linecap="round" />
+                <circle cx="46" cy="69" r="4.5" fill="#0A0C10" />
+                <circle cx="74" cy="69" r="4.5" fill="#0A0C10" />
+                <path d="M31 75C31 90 42 100 60 100C78 100 89 90 89 75L84 74C82 84 73 91 60 91C47 91 38 84 36 74L31 75Z" fill="#0A0C10" />
+                <rect x="51" y="85" width="18" height="4.5" rx="2.25" fill="#FFFFFF" />
               </svg>
               <strong>Amit Bhai</strong>
             </div>
-            <p>Sun! Main hoon Amit Bhai. Aaj kya scene hai — heavy push, legs, ya home workout? Bahane chhod, seedha bata kya train karna hai!</p>
+            <p>Sun! Main hoon Amit Bhai. Aaj kya scene hai — heavy push, legs, sports drills ya home workout? Bahane chhod, seedha bata kya train karna hai!</p>
           </div>
         </div>
+        <div id="buddyTyping" class="typing-indicator hidden" aria-live="polite">
+          <span>Amit Bhai is thinking</span><i></i><i></i><i></i>
+        </div>
 
-        <div class="chip-row" style="margin-bottom:0.75rem;">
-          <button type="button" class="quick-pill buddy-chip" data-msg="Bhai aaj gym jaane ka mann nahi kar raha, lazy lag raha hai.">Feeling lazy today</button>
-          <button type="button" class="quick-pill buddy-chip" data-msg="Bench press karte time shoulder thoda tight lag raha hai, kya karu?">Tight shoulder fix</button>
-          <button type="button" class="quick-pill buddy-chip" data-msg="Vegetarian hoon, sasta aur easy desi protein options bata.">Budget veg protein</button>
-          <button type="button" class="quick-pill buddy-chip" data-msg="Aaj PR try karne wala hoon squats mein, hype up kar de!">Hype me for a PR!</button>
+        <div class="buddy-action-grid">
+          <button type="button" class="action-card buddy-chip" data-msg="Bhai aaj gym jaane ka mann nahi kar raha, lazy lag raha hai.">
+            <strong>Kill My Excuses</strong>
+            <span>Feeling lazy today?</span>
+          </button>
+          <button type="button" class="action-card buddy-chip" data-msg="Mujhe 15 minute ka intense sweat challenge de jo abhi kar saku.">
+            <strong>15-Min Challenge</strong>
+            <span>Instant sweat circuit</span>
+          </button>
+          <button type="button" class="action-card buddy-chip" data-msg="Vegetarian hoon, sasta aur easy desi protein options bata.">
+            <strong>Fix My Protein</strong>
+            <span>Budget desi sources</span>
+          </button>
+          <button type="button" class="action-card buddy-chip" data-msg="Aaj PR try karne wala hoon squats mein, hype up kar de!">
+            <strong>Pre-PR Hype</strong>
+            <span>Fire me up now</span>
+          </button>
         </div>
 
         <form id="buddyForm" class="buddy-input-row">
@@ -738,23 +845,94 @@
             <button type="button" id="beatToggleBtn" class="btn btn-secondary btn-sm">Play Built-in Beat</button>
           </div>
           <p class="muted">Pick your workout phase — the embedded player switches automatically.</p>
-          <div class="mood-grid">
-            <button type="button" class="mood-card active" data-playlist="37i9dQZF1DX76Wlfdnj7AP" data-bpm="142" data-label="Heavy Lift / Beast Mode">
-              <strong>Heavy Lift</strong>
-              <span>High energy · 142 BPM</span>
-            </button>
-            <button type="button" class="mood-card" data-playlist="37i9dQZF1DX32NsLKyzScr" data-bpm="155" data-label="HIIT & Cardio Burn">
-              <strong>HIIT / Cardio</strong>
-              <span>Fast tempo · 155 BPM</span>
-            </button>
-            <button type="button" class="mood-card" data-playlist="37i9dQZF1DX0XUsuxWHRQd" data-bpm="120" data-label="Warm-up & Mobility">
-              <strong>Warm-up</strong>
-              <span>Groove build · 120 BPM</span>
-            </button>
-            <button type="button" class="mood-card" data-playlist="37i9dQZF1DWU0ScTcjJBdj" data-bpm="82" data-label="Stretch & Cooldown">
-              <strong>Cooldown</strong>
-              <span>Calm recovery · 82 BPM</span>
-            </button>
+          <div class="mood-grid flashcard-grid">
+            <div class="flashcard mood-card active" data-playlist="37i9dQZF1DX76Wlfdnj7AP" data-bpm="142" data-label="Heavy Lift / Beast Mode">
+              <div class="fc-inner">
+                <div class="fc-face fc-front fc-volt">
+                  <div class="fc-top">
+                    <span class="fc-bpm mono">142 BPM</span>
+                    <div class="fc-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                  </div>
+                  <strong>Heavy Lift</strong>
+                  <span>PR Sets · Beast Mode</span>
+                  <div class="fc-actions">
+                    <button type="button" class="fc-btn fc-play-btn">▶ Play</button>
+                    <button type="button" class="fc-btn fc-flip-btn" aria-label="Flip tip card">Tip ↻</button>
+                  </div>
+                </div>
+                <div class="fc-face fc-back">
+                  <span class="mini-label">COACH TEMPO TIP</span>
+                  <p>Best for Squats, Deadlift &amp; Bench. Rest 90–120s, brace core before the drop hits.</p>
+                  <button type="button" class="fc-btn fc-flip-btn">← Back</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="flashcard mood-card" data-playlist="37i9dQZF1DX32NsLKyzScr" data-bpm="155" data-label="HIIT & Cardio Burn">
+              <div class="fc-inner">
+                <div class="fc-face fc-front fc-coral">
+                  <div class="fc-top">
+                    <span class="fc-bpm mono">155 BPM</span>
+                    <div class="fc-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                  </div>
+                  <strong>HIIT / Cardio</strong>
+                  <span>Sprints · Sports Drills</span>
+                  <div class="fc-actions">
+                    <button type="button" class="fc-btn fc-play-btn">▶ Play</button>
+                    <button type="button" class="fc-btn fc-flip-btn" aria-label="Flip tip card">Tip ↻</button>
+                  </div>
+                </div>
+                <div class="fc-face fc-back">
+                  <span class="mini-label">COACH TEMPO TIP</span>
+                  <p>Match your foot strike on sprints, Star Jumps &amp; Climbers. 30s hard, 15s nasal recovery.</p>
+                  <button type="button" class="fc-btn fc-flip-btn">← Back</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="flashcard mood-card" data-playlist="37i9dQZF1DX0XUsuxWHRQd" data-bpm="120" data-label="Warm-up & Mobility">
+              <div class="fc-inner">
+                <div class="fc-face fc-front fc-cyan">
+                  <div class="fc-top">
+                    <span class="fc-bpm mono">120 BPM</span>
+                    <div class="fc-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                  </div>
+                  <strong>Warm-up</strong>
+                  <span>Mobility · Groove Build</span>
+                  <div class="fc-actions">
+                    <button type="button" class="fc-btn fc-play-btn">▶ Play</button>
+                    <button type="button" class="fc-btn fc-flip-btn" aria-label="Flip tip card">Tip ↻</button>
+                  </div>
+                </div>
+                <div class="fc-face fc-back">
+                  <span class="mini-label">COACH TEMPO TIP</span>
+                  <p>5–8 mins before lifting: hip circles, band pull-aparts, arm swings &amp; light goblet squats.</p>
+                  <button type="button" class="fc-btn fc-flip-btn">← Back</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="flashcard mood-card" data-playlist="37i9dQZF1DWU0ScTcjJBdj" data-bpm="82" data-label="Stretch & Cooldown">
+              <div class="fc-inner">
+                <div class="fc-face fc-front fc-slate">
+                  <div class="fc-top">
+                    <span class="fc-bpm mono">82 BPM</span>
+                    <div class="fc-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                  </div>
+                  <strong>Cooldown</strong>
+                  <span>Stretch · Recovery</span>
+                  <div class="fc-actions">
+                    <button type="button" class="fc-btn fc-play-btn">▶ Play</button>
+                    <button type="button" class="fc-btn fc-flip-btn" aria-label="Flip tip card">Tip ↻</button>
+                  </div>
+                </div>
+                <div class="fc-face fc-back">
+                  <span class="mini-label">COACH TEMPO TIP</span>
+                  <p>Inhale 4s, exhale 6s while stretching quads, hamstrings &amp; shoulders. Lowers heart rate fast.</p>
+                  <button type="button" class="fc-btn fc-flip-btn">← Back</button>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div class="sub-box" style="margin-top:1rem;">
@@ -804,6 +982,65 @@
           <p class="eyebrow">PERSONALIZE EVERYTHING</p>
           <h1>Athlete Profile</h1>
           <p class="muted">We use your DOB, weight, height, goal, and diet preference to generate your custom workout &amp; desi diet plan.</p>
+        </div>
+      </div>
+
+      <!-- Athlete Hall of Fame: Banner + PRs + Graphs -->
+      <div class="athlete-banner" style="margin-bottom:1.25rem;">
+        <div class="athlete-id">
+          <div id="profBigAvatar" class="athlete-avatar">A</div>
+          <div>
+            <h2 id="profBannerName">Athlete Profile</h2>
+            <p id="profBannerMeta" class="muted">Save your body stats below to unlock personalized PRs &amp; targets.</p>
+          </div>
+        </div>
+        <div class="athlete-totals">
+          <div><strong id="profTotalWorkouts" class="mono">0</strong><span>Workouts</span></div>
+          <div><strong id="profTotalKm" class="mono">0.0</strong><span>Total km</span></div>
+          <div><strong id="profTotalSets" class="mono">0</strong><span>Form Sets</span></div>
+          <div><strong id="profStreak" class="mono">1d</strong><span>Streak</span></div>
+        </div>
+      </div>
+
+      <div class="kpi-grid" style="margin-bottom:1.25rem;">
+        <div class="kpi-card pr-card">
+          <span class="mini-label">LONGEST RUN PR</span>
+          <strong id="prLongestRun" class="kpi-val accent-ember">0.00 km</strong>
+          <span class="kpi-sub">personal best distance</span>
+        </div>
+        <div class="kpi-card pr-card">
+          <span class="mini-label">BEST PACE PR</span>
+          <strong id="prBestPace" class="kpi-val accent-volt">—</strong>
+          <span class="kpi-sub">fastest min / km</span>
+        </div>
+        <div class="kpi-card pr-card">
+          <span class="mini-label">MOST REPS IN A SET</span>
+          <strong id="prBestReps" class="kpi-val accent-cyan">0</strong>
+          <span id="prBestRepsEx" class="kpi-sub">no sets logged yet</span>
+        </div>
+        <div class="kpi-card pr-card">
+          <span class="mini-label">TOP EXERCISE</span>
+          <strong id="prTopExercise" class="kpi-val" style="font-size:1.35rem;">Squats</strong>
+          <span id="prTopExSub" class="kpi-sub">most practiced</span>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:1.25rem;">
+        <div class="card">
+          <div class="card-head tight">
+            <h2>Weekly Activity &amp; Runs</h2>
+            <span class="chip mono">7 Days</span>
+          </div>
+          <svg id="profActivityChart" class="chart-svg" viewBox="0 0 420 170" aria-label="Weekly training activity chart"></svg>
+        </div>
+        <div class="card">
+          <div class="card-head tight">
+            <h2>Best Exercises Breakdown</h2>
+            <span class="chip mono">Best Reps</span>
+          </div>
+          <div id="profBestExChart" class="best-ex-bars">
+            <p class="muted">Complete a Form Check set to track your personal best reps per exercise!</p>
+          </div>
         </div>
       </div>
 
@@ -919,6 +1156,6 @@
     <strong>AKHADA</strong> · Your Personal Gym &amp; Fitness Companion
   </footer>
 
-  <script type="module" src="/app.js?v=16"></script>
+  <script type="module" src="/app.js?v=17"></script>
 </body>
 </html>

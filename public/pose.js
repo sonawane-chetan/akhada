@@ -63,69 +63,269 @@ export function calcAngle(a, b, c) {
   return Math.round(angle);
 }
 
-export function drawSkeleton(ctx, landmarks, width, height, color = '#c8ff3e', activeLabel = '') {
-  ctx.save();
-  ctx.lineWidth = 4.5;
-  ctx.strokeStyle = color;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
+function drawCapsule3D(ctx, p1, p2, r1, r2, accent, isFront = true) {
+  if (!p1 || !p2) return;
+  const dx = p2.x - p1.x;
+  const dy = p2.y - p1.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 1) return;
+  const nx = -dy / len;
+  const ny = dx / len;
 
-  // Limb connections
-  for (const [start, end] of CONNECTIONS) {
-    const p1 = landmarks[start];
-    const p2 = landmarks[end];
-    if (!p1 || !p2) continue;
-    ctx.beginPath();
-    ctx.moveTo(p1.x * width, p1.y * height);
-    ctx.lineTo(p2.x * width, p2.y * height);
-    ctx.stroke();
+  const grad = ctx.createLinearGradient(
+    p1.x - nx * r1, p1.y - ny * r1,
+    p1.x + nx * r1, p1.y + ny * r1
+  );
+  if (isFront) {
+    grad.addColorStop(0, '#10151f');
+    grad.addColorStop(0.32, '#2d3748');
+    grad.addColorStop(0.55, '#475569');
+    grad.addColorStop(0.82, '#1f2937');
+    grad.addColorStop(1, '#0b0f17');
+  } else {
+    grad.addColorStop(0, '#0b0f17');
+    grad.addColorStop(0.45, '#1e2633');
+    grad.addColorStop(1, '#090c12');
   }
 
-  // Head circle (using nose lm[0] or derived midpoint above shoulders)
-  const ls = landmarks[11], rs = landmarks[12];
-  const head = landmarks[0] || (ls && rs ? { x: (ls.x + rs.x) / 2, y: Math.min(ls.y, rs.y) - 0.08 } : null);
+  ctx.beginPath();
+  ctx.moveTo(p1.x + nx * r1, p1.y + ny * r1);
+  ctx.lineTo(p2.x + nx * r2, p2.y + ny * r2);
+  const ang = Math.atan2(dy, dx);
+  ctx.arc(p2.x, p2.y, r2, ang + Math.PI / 2, ang - Math.PI / 2, true);
+  ctx.lineTo(p1.x - nx * r1, p1.y - ny * r1);
+  ctx.arc(p1.x, p1.y, r1, ang - Math.PI / 2, ang + Math.PI / 2, true);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  ctx.strokeStyle = isFront ? accent : 'rgba(148,163,184,0.35)';
+  ctx.globalAlpha = isFront ? 0.55 : 0.35;
+  ctx.lineWidth = isFront ? 1.8 : 1.1;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  if (isFront) {
+    ctx.beginPath();
+    ctx.moveTo(p1.x - nx * r1 * 0.28, p1.y - ny * r1 * 0.28);
+    ctx.lineTo(p2.x - nx * r2 * 0.28, p2.y - ny * r2 * 0.28);
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = Math.max(1.2, (r1 + r2) * 0.12);
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  }
+}
+
+function drawJointSphere3D(ctx, p, radius, color, isHighlighted = false) {
+  if (!p) return;
+  if (isHighlighted) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, radius * 2.15, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.22;
+    ctx.fill();
+    ctx.restore();
+  }
+  const grad = ctx.createRadialGradient(
+    p.x - radius * 0.35, p.y - radius * 0.35, radius * 0.1,
+    p.x, p.y, radius
+  );
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(0.35, color);
+  grad.addColorStop(1, '#0f172a');
+
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.lineWidth = isHighlighted ? 2.2 : 1.4;
+  ctx.strokeStyle = isHighlighted ? '#ffffff' : 'rgba(255,255,255,0.45)';
+  ctx.stroke();
+}
+
+export function drawSkeleton(ctx, landmarks, width, height, color = '#c8ff3e', activeLabel = '', anchorMetric = '') {
+  ctx.save();
+  const pt = (idx) => (landmarks[idx] ? { x: landmarks[idx].x * width, y: landmarks[idx].y * height } : null);
+  const scale = Math.max(0.75, Math.min(1.35, width / 640));
+
+  const ls = pt(11), rs = pt(12);
+  const le = pt(13), re = pt(14);
+  const lw = pt(15), rw = pt(16);
+  const lh = pt(23), rh = pt(24);
+  const lk = pt(25), rk = pt(26);
+  const la = pt(27), ra = pt(28);
+  const head = pt(0) || (ls && rs ? { x: (ls.x + rs.x) / 2, y: Math.min(ls.y, rs.y) - 42 * scale } : null);
+
+  // Subtle dynamic 3D floor shadow beneath ankles
+  if (la || ra) {
+    const sx = la && ra ? (la.x + ra.x) / 2 : (la || ra).x;
+    const sy = Math.max(la?.y || 0, ra?.y || 0) + 10 * scale;
+    const spread = la && ra ? Math.max(48 * scale, Math.abs(la.x - ra.x) * 0.95) : 56 * scale;
+    const sh = ctx.createRadialGradient(sx, sy, 4, sx, sy, spread);
+    sh.addColorStop(0, 'rgba(0, 0, 0, 0.55)');
+    sh.addColorStop(0.6, 'rgba(0, 0, 0, 0.2)');
+    sh.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(1.15, 0.26);
+    ctx.beginPath();
+    ctx.arc(0, 0, spread, 0, Math.PI * 2);
+    ctx.fillStyle = sh;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Back limbs (right side shaded deeper for 3D depth)
+  drawCapsule3D(ctx, rs, re, 13 * scale, 10 * scale, color, false);
+  drawCapsule3D(ctx, re, rw, 10 * scale, 7.5 * scale, color, false);
+  drawCapsule3D(ctx, rh, rk, 19 * scale, 13.5 * scale, color, false);
+  drawCapsule3D(ctx, rk, ra, 13 * scale, 9 * scale, color, false);
+
+  // 3D Sculpted Torso / Pelvis Armor Shell
+  if (ls && rs && lh && rh) {
+    const minX = Math.min(ls.x, rs.x, lh.x, rh.x);
+    const maxX = Math.max(ls.x, rs.x, lh.x, rh.x);
+    const pad = 16 * scale;
+    const tg = ctx.createLinearGradient(minX - pad, 0, maxX + pad, 0);
+    tg.addColorStop(0, '#0f172a');
+    tg.addColorStop(0.28, '#283448');
+    tg.addColorStop(0.52, '#4b5a73');
+    tg.addColorStop(0.78, '#1e293b');
+    tg.addColorStop(1, '#090d16');
+
+    const sMid = { x: (ls.x + rs.x) / 2, y: (ls.y + rs.y) / 2 };
+    const hMid = { x: (lh.x + rh.x) / 2, y: (lh.y + rh.y) / 2 };
+    const isNarrow = Math.abs(ls.x - rs.x) < 28 * scale;
+
+    ctx.beginPath();
+    if (isNarrow) {
+      const dx = sMid.x - hMid.x;
+      const dy = sMid.y - hMid.y;
+      const len = Math.max(1, Math.hypot(dx, dy));
+      const nx = -dy / len;
+      const ny = dx / len;
+      const chestW = 22 * scale;
+      const waistW = 16 * scale;
+      ctx.moveTo(sMid.x + nx * chestW, sMid.y + ny * chestW);
+      ctx.lineTo(hMid.x + nx * waistW, hMid.y + ny * waistW);
+      ctx.lineTo(hMid.x - nx * waistW, hMid.y - ny * waistW);
+      ctx.lineTo(sMid.x - nx * chestW, sMid.y - ny * chestW);
+    } else {
+      ctx.moveTo(ls.x - 10 * scale, ls.y - 6 * scale);
+      ctx.lineTo(rs.x + 10 * scale, rs.y - 6 * scale);
+      ctx.lineTo(rh.x + 6 * scale, rh.y + 8 * scale);
+      ctx.lineTo(lh.x - 6 * scale, lh.y + 8 * scale);
+    }
+    ctx.closePath();
+    ctx.fillStyle = tg;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = 0.72;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    ctx.beginPath();
+    ctx.moveTo(sMid.x, sMid.y);
+    ctx.lineTo(hMid.x, hMid.y);
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = 0.38;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+  }
+
+  // Front limbs (left side brighter with specular highlight)
+  drawCapsule3D(ctx, lh, lk, 20 * scale, 14 * scale, color, true);
+  drawCapsule3D(ctx, lk, la, 13.5 * scale, 9 * scale, color, true);
+  drawCapsule3D(ctx, ls, le, 14 * scale, 10.5 * scale, color, true);
+  drawCapsule3D(ctx, le, lw, 10.5 * scale, 7.8 * scale, color, true);
+
+  // 3D Neck & Shaded Anatomical Head with Athletic Visor
   if (head) {
     if (ls && rs) {
-      ctx.beginPath();
-      ctx.lineWidth = 3.5;
-      ctx.moveTo(((ls.x + rs.x) / 2) * width, ((ls.y + rs.y) / 2) * height);
-      ctx.lineTo(head.x * width, head.y * height);
-      ctx.stroke();
+      drawCapsule3D(ctx, { x: (ls.x + rs.x) / 2, y: (ls.y + rs.y) / 2 }, head, 8.5 * scale, 7 * scale, color, true);
     }
+    const hr = Math.max(17, width * 0.032);
+    const hg = ctx.createRadialGradient(head.x - hr * 0.32, head.y - hr * 0.35, hr * 0.12, head.x, head.y, hr);
+    hg.addColorStop(0, '#64748b');
+    hg.addColorStop(0.5, '#1e293b');
+    hg.addColorStop(1, '#090d14');
+
     ctx.beginPath();
-    ctx.arc(head.x * width, head.y * height, Math.max(12, width * 0.028), 0, Math.PI * 2);
-    ctx.fillStyle = '#141920';
+    ctx.arc(head.x, head.y, hr, 0, Math.PI * 2);
+    ctx.fillStyle = hg;
     ctx.fill();
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.2;
     ctx.strokeStyle = color;
     ctx.stroke();
+
+    ctx.beginPath();
+    ctx.roundRect
+      ? ctx.roundRect(head.x - hr * 0.62, head.y - hr * 0.2, hr * 1.24, hr * 0.32, hr * 0.16)
+      : ctx.rect(head.x - hr * 0.62, head.y - hr * 0.2, hr * 1.24, hr * 0.32);
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.88;
+    ctx.fill();
+    ctx.globalAlpha = 1;
   }
 
-  // Joint dots
+  // Anchor label directly to the exact measured joint (fixes knee/shoulder mismatch!)
+  let metric = (anchorMetric || '').toLowerCase();
+  if (!metric && activeLabel) {
+    const firstWord = activeLabel.trim().toLowerCase().split(/\s+/)[0];
+    if (['knee', 'hip', 'elbow', 'shoulder', 'hold'].includes(firstWord)) metric = firstWord;
+  }
+  const anchorMap = {
+    knee: { p: lk || rk, idx: lk ? 25 : 26 },
+    hip: { p: lh || rh, idx: lh ? 23 : 24 },
+    hold: { p: lh || rh, idx: lh ? 23 : 24 },
+    elbow: { p: le || re, idx: le ? 13 : 14 },
+    shoulder: { p: ls || rs, idx: ls ? 11 : 12 }
+  };
+  const activeAnchor = anchorMap[metric] || { p: ls || rs, idx: ls ? 11 : 12 };
+
+  // 3D glowing joint spheres
   for (const idx of [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) {
-    const p = landmarks[idx];
+    const p = pt(idx);
     if (!p) continue;
-    ctx.beginPath();
-    ctx.arc(p.x * width, p.y * height, 6.2, 0, Math.PI * 2);
-    ctx.fillStyle = '#0b0e11';
-    ctx.fill();
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = color === '#ef4444' ? '#fca5a5' : '#ff5722';
-    ctx.stroke();
+    const isHi = idx === activeAnchor.idx;
+    drawJointSphere3D(ctx, p, (isHi ? 8.8 : 6.2) * scale, isHi ? color : '#38bdf8', isHi);
   }
 
-  // Subtle live angle callout badge near torso/joint
-  if (activeLabel && ls) {
-    const bx = Math.min(width - 115, Math.max(12, ls.x * width + 14));
-    const by = Math.min(height - 34, Math.max(48, ls.y * height - 10));
-    ctx.font = 'bold 12px "JetBrains Mono", monospace';
+  // Leader-line + frosted callout pill anchored at the EXACT measured joint
+  if (activeLabel && activeAnchor.p) {
+    const jp = activeAnchor.p;
+    ctx.font = '700 12px "JetBrains Mono", monospace';
     const tw = ctx.measureText(activeLabel).width;
-    ctx.fillStyle = 'rgba(11,14,17,0.82)';
+    const pillW = tw + 18;
+    const pillH = 26;
+    const preferRight = jp.x < width * 0.62;
+    const bx = preferRight
+      ? Math.min(width - pillW - 10, jp.x + 28)
+      : Math.max(10, jp.x - pillW - 28);
+    const by = Math.min(height - pillH - 10, Math.max(52, jp.y - pillH / 2));
+
     ctx.beginPath();
-    ctx.roundRect ? ctx.roundRect(bx, by, tw + 14, 22, 8) : ctx.rect(bx, by, tw + 14, 22);
+    ctx.moveTo(jp.x, jp.y);
+    ctx.lineTo(preferRight ? bx : bx + pillW, by + pillH / 2);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(10, 14, 22, 0.92)';
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(bx, by, pillW, pillH, 999) : ctx.rect(bx, by, pillW, pillH);
     ctx.fill();
-    ctx.fillStyle = color === '#ef4444' ? '#fca5a5' : '#c8ff3e';
-    ctx.fillText(activeLabel, bx + 7, by + 15);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+
+    ctx.fillStyle = color === '#ef4444' ? '#fca5a5' : color;
+    ctx.fillText(activeLabel, bx + 9, by + 17);
   }
 
   ctx.restore();
